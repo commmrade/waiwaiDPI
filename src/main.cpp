@@ -54,13 +54,14 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
         std::println(std::cerr, "No packet header");
         return MNL_CB_ERROR;
     }
+    // pkt_hdr contains network protocol field (hw_protocol)
 
     assert(attrs[NFQA_PAYLOAD]);
     const std::size_t packet_len = mnl_attr_get_payload_len(attrs[NFQA_PAYLOAD]);
     std::span<const char> const packet_buf{ static_cast<char *>(mnl_attr_get_payload(attrs[NFQA_PAYLOAD])),
         packet_len };
 
-    auto packet = parse_packet_view(packet_buf);
+    auto packet = parse_packet_view(packet_buf, pkt_hdr->hw_protocol);
     packet.packet_id = ntohl(pkt_hdr->packet_id);
 
     std::array<char, INET_ADDRSTRLEN> ip_src{};
@@ -101,6 +102,9 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
             profile.modifier.modify(packets, conn);
 
             for (const auto &send_pkt : packets) {
+
+                auto net_var = send_pkt.network_hdr();
+
                 switch (send_pkt.action.action) {
                 case PacketAction::Action::ACCEPT: {
                     assert(send_pkt.action.packet_id);
