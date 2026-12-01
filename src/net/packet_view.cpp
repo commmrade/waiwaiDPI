@@ -3,6 +3,8 @@
 //
 
 #include "packet_view.hpp"
+
+#include <cassert>
 #include <cstring>
 #include <ostream>
 #include <print>
@@ -137,33 +139,33 @@ static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const char> 
     const auto initial = packet;
     packet = packet.subspan(sizeof(*ip6));
 
-    std::uint8_t transport_proto = 0;
+    std::uint8_t transport_proto = ip6->ip6_nxt;
 
     if (!check_transport(ip6->ip6_nxt)) {
-        const auto* ext = reinterpret_cast<const ip6_ext*>(packet.data());
-        auto skip_opt = [&] {
+        auto skip_opt = [&] -> std::uint8_t {
+            const auto* ext = reinterpret_cast<const ip6_ext*>(packet.data());
+            if (packet.size() < sizeof(*ext)) {
+                throw std::runtime_error("ill formed ipv6 extension");
+            }
+
             const auto opt_size = (ext->ip6e_len + 1) * 8;
             if (packet.size() < static_cast<std::size_t>(opt_size)) {
                 throw std::runtime_error("Ill formed header");
             }
 
             packet = packet.subspan(static_cast<std::size_t>(opt_size));
-            ext = reinterpret_cast<const ip6_ext*>(packet.data());
+
+            return ext->ip6e_nxt;
         };
 
-        while (!check_transport(ext->ip6e_nxt)) {
-            skip_opt();
-        }
-
-        transport_proto = ext->ip6e_nxt;
-
-        skip_opt();
+        while (!check_transport((transport_proto = skip_opt()))) {}
     }
 
+    assert(check_transport(transport_proto));
     return {static_cast<std::size_t>(std::distance(initial.data(), packet.data())), transport_proto};
 }
 
-PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto /* = 0x0800 */)
+PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto)
 {
     PacketView pkt;
     pkt.packet = packet;
@@ -184,7 +186,6 @@ PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t n
         pkt.transport.proto = t_proto;
         pkt.transport.offset = t_off;
     } else {
-        std::println("{:04x} vs {:04x}", network_proto, ETH_P_IP);
         throw std::runtime_error("Funny Network proto number");
     }
 
