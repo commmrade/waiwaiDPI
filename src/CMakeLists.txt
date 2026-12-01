@@ -24,8 +24,8 @@ add_executable(main main.cpp
         util/hash.hpp
         config/profile.cpp
         config/profile.hpp
-        sys/iptables.cpp
-        sys/iptables.hpp
+        sys/firewall/iptables.cpp
+        sys/firewall/iptables.hpp
         modify/args.hpp
         modify/tcp/splitter.cpp
         modify/tcp/splitter.hpp
@@ -56,6 +56,10 @@ add_executable(main main.cpp
         modify/fooling.cpp
         modify/fooling.hpp
         net/ip.hpp
+        sys/firewall/firewall.cpp
+        sys/firewall/firewall.hpp
+        sys/firewall/nftables.cpp
+        sys/firewall/nftables.hpp
 )
 
 target_include_directories(main PUBLIC ${MNL_INCLUDE_DIRS} ${NETFILTER_QUEUE_INCLUDE_DIRS})

@@ -4,12 +4,12 @@
 
 #include "profile.hpp"
 #include "../modify/common/fake.hpp"
+#include "../sys/firewall/iptables.hpp"
 #include "classify/tcp/http_classifier.hpp"
 #include "classify/tcp/tls_classifier.hpp"
 #include "classify/udp/quic_classifier.hpp"
 #include "modify/tcp/disorder.hpp"
 #include "modify/tcp/splitter.hpp"
-#include "sys/iptables.hpp"
 
 #include <arpa/inet.h>
 
@@ -83,14 +83,13 @@ std::unique_ptr<IModifier> create_modifier(const std::string_view name, const in
 }
 
 std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
-    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, const std::uint32_t queue_number, const std::string_view family)
+    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, IpTables& fw, const std::uint32_t queue_number, const std::string_view family)
 {
     toml::table tbl = toml::parse_file(cfg_path);
     const toml::table *profiles = tbl["profile"].as_table();
     if (profiles == nullptr) { throw std::runtime_error("At least 1 profile must be defined"); }
 
     std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash> ret;
-
 
     for (const auto &profile : *profiles) {
         const auto *const port_node = profile.second.as_table()->get("port");
@@ -102,7 +101,7 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
             throw std::runtime_error(std::format("Protocol is not defined for profile '{}'", profile.first.str()));
         }
 
-        const auto port = port_node->value<int>().value();
+        const auto port = static_cast<std::uint16_t>(port_node->value<int>().value());
         const auto protocol_str = protocol_node->value<std::string>().value();
         int protocol = 0;
         if (protocol_str == "tcp") {
@@ -194,23 +193,24 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
 
         // set up a rule
 
-        if (!iptables::rule_exists(std::format("-A OUTPUT -p {} -m {} --dport {} "
-                                     "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
-                                     "-j NFQUEUE --queue-num {}",
-                protocol_str,
-                protocol_str,
-                port,
-                Connection::MAX_REASM_SEGMENTS(),
-                queue_number), family)) {
-            iptables::rule_add(
-                std::format("-A OUTPUT -p {} --dport {} "
-                            "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
-                            "-j NFQUEUE --queue-num {}",
-                    protocol_str,
-                    port,
-                    Connection::MAX_REASM_SEGMENTS(),
-                    queue_number), family);
-        }
+        fw.add_filter(static_cast<std::uint8_t>(protocol), port, Connection::MAX_REASM_SEGMENTS(), queue_number);
+        // if (!iptables::rule_exists(std::format("-A OUTPUT -p {} -m {} --dport {} "
+        //                              "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
+        //                              "-j NFQUEUE --queue-num {}",
+        //         protocol_str,
+        //         protocol_str,
+        //         port,
+        //         Connection::MAX_REASM_SEGMENTS(),
+        //         queue_number), family)) {
+        //     iptables::rule_add(
+        //         std::format("-A OUTPUT -p {} --dport {} "
+        //                     "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
+        //                     "-j NFQUEUE --queue-num {}",
+        //             protocol_str,
+        //             port,
+        //             Connection::MAX_REASM_SEGMENTS(),
+        //             queue_number), family);
+        // }
     }
 
     return ret;

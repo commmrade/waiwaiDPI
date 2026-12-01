@@ -1,9 +1,9 @@
-#include "classify/classifier.hpp"
-#include "conntrack/conn_tracker.hpp"
 #include "argh.h"
+#include "classify/classifier.hpp"
 #include "config/profile.hpp"
-#include "sys/iptables.hpp"
+#include "conntrack/conn_tracker.hpp"
 #include "net/consts.hpp"
+#include "sys/firewall/iptables.hpp"
 #include "sys/nfq.hpp"
 #include <arpa/inet.h>
 #include <cassert>
@@ -234,13 +234,14 @@ int main(int argc, char *argv[])
         throw std::runtime_error("Such queue number cannot be used!");
     }
 
+    IpTables fw(family);
+
     int mark = 0x14;
-    if (!iptables::rule_exists(std::format("-A OUTPUT -m mark --mark {} -j ACCEPT", mark), family)) {
-        iptables::rule_add(std::format("-A OUTPUT -m mark --mark {} -j ACCEPT", mark), family);
-    }
+
+    fw.add_mark(mark);
 
     ConnTracker tracker{};
-    auto profiles = build_profiles(cfg_path, tracker, queue_number, family);
+    auto profiles = build_profiles(cfg_path, tracker, fw, queue_number, family);
 
     ret = 0;
 
@@ -337,28 +338,6 @@ int main(int argc, char *argv[])
             last_check_time = now;
         }
     }
-
-    for (const auto &profile : profiles) {
-        std::string protocol_str;
-        if (profile.first.second == IPPROTO_TCP) {
-            protocol_str = "tcp";
-        } else if (profile.first.second == IPPROTO_UDP) {
-            protocol_str = "udp";
-        } else {
-            throw std::runtime_error("Unknown protocol");
-        }
-        iptables::rule_remove(
-            std::format("-D OUTPUT -p {} -m {} --dport {} "
-                        "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
-                        "-j NFQUEUE --queue-num {}",
-                protocol_str,
-                protocol_str,
-                profile.first.first,
-                Connection::MAX_REASM_SEGMENTS(),
-                queue_number)
-                .c_str(), family);
-    }
-    iptables::rule_remove(std::format("-D OUTPUT -m mark --mark {} -j ACCEPT", mark), family);
 
     mnl_socket_close(socket);
     return EXIT_SUCCESS;
