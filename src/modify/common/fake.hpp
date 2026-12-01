@@ -12,7 +12,7 @@ class Fake : public IModifier
     struct
     {
         std::vector<char> fake_blob;
-        std::optional<std::uint8_t> ipv4_ttl;
+        std::optional<std::uint8_t> ip_ttl;
         bool badcksum{false};
         bool tcp_md5{false};
         std::optional<int> seq_offset;

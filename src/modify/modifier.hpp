@@ -37,7 +37,7 @@ class Modifier
     std::vector<std::unique_ptr<IModifier>> modifiers_;
 
     std::optional<std::unordered_set<std::string>> hosts_;
-    std::optional<std::unordered_set<std::uint32_t>> ips_;
+    // std::optional<std::unordered_set<std::uint32_t>> ips_;
 
     bool filter(const std::vector<Packet> &packets, std::span<const char> full_payload, const Markers &markers);
 
@@ -46,7 +46,10 @@ public:
     void add(std::unique_ptr<IModifier> modifier) { modifiers_.push_back(std::move(modifier)); }
 
     void set_allowed_hosts(const std::unordered_set<std::string> &hosts) { hosts_ = hosts; }
-    void set_allowed_ips(const std::unordered_set<std::uint32_t> &ips) { ips_ = ips; }
+    void set_allowed_ips(const std::unordered_set<std::uint32_t> &ips)
+    {
+        // ips_ = ips;
+    }
 };
 
 #endif// WAIWAIDPI_MODIFIER_HPP

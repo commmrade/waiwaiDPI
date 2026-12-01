@@ -34,6 +34,38 @@ struct Context
     std::uint32_t queue_number;
 };
 
+void print_packet_info(const PacketView& pkt)
+{
+    std::array<char, INET6_ADDRSTRLEN> ip_src{};
+    std::array<char, INET6_ADDRSTRLEN> ip_dst{};
+    bool is_v6 = false;
+
+    std::visit([&](const auto* hdr) {
+        using T = std::remove_cvref_t<decltype(*hdr)>;
+        if constexpr (std::is_same_v<T, iphdr>) {
+            inet_ntop(AF_INET, &hdr->saddr, ip_src.data(), ip_src.size());
+            inet_ntop(AF_INET, &hdr->daddr, ip_dst.data(), ip_dst.size());
+        } else {
+            is_v6 = true;
+            inet_ntop(AF_INET6, &hdr->ip6_src, ip_src.data(), ip_src.size());
+            inet_ntop(AF_INET6, &hdr->ip6_dst, ip_dst.data(), ip_dst.size());
+        }
+    }, pkt.network.hdr);
+
+    // IPv6 addresses need brackets to disambiguate from the port separator
+    const auto fmt_addr = [is_v6](const char* addr) {
+        return is_v6 ? std::string("[") + addr + "]" : std::string(addr);
+    };
+
+    SPDLOG_INFO("Got a packet with id {} of size {}. {}:{} -> {}:{}",
+        pkt.packet_id,
+        pkt.packet.size(),
+        fmt_addr(ip_src.data()),
+        pkt.get_source_port(),
+        fmt_addr(ip_dst.data()),
+        pkt.get_dest_port());
+}
+
 int cb_loop(const struct nlmsghdr *nlh, void *data)
 {
     auto *ctx = static_cast<Context *>(data);
@@ -61,45 +93,46 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
     std::span<const char> const packet_buf{ static_cast<char *>(mnl_attr_get_payload(attrs[NFQA_PAYLOAD])),
         packet_len };
 
-    auto packet = parse_packet_view(packet_buf, pkt_hdr->hw_protocol);
+    auto packet = parse_packet_view(packet_buf, ntohs(pkt_hdr->hw_protocol));
     packet.packet_id = ntohl(pkt_hdr->packet_id);
 
-    std::array<char, INET_ADDRSTRLEN> ip_src{};
-    std::array<char, INET_ADDRSTRLEN> ip_dst{};
-    inet_ntop(AF_INET, &packet.network_hdr->saddr, ip_src.data(), ip_src.size());
-    inet_ntop(AF_INET, &packet.network_hdr->daddr, ip_dst.data(), ip_dst.size());
-    SPDLOG_INFO("Got a packet with id {} of size {}. {}:{} -> {}:{}",
-        packet.packet_id,
-        packet_len,
-        ip_src.data(),
-        packet.get_source_port(),
-        ip_dst.data(),
-        packet.get_dest_port());
+    print_packet_info(packet);
 
-    auto conn_iter = ctx->tracker->get_conn(packet.network_hdr->saddr,
-        packet.get_source_port(),
-        packet.network_hdr->daddr,
-        packet.get_dest_port(),
-        packet.network_hdr->protocol);
-    conn_iter->second.track(packet);
+    auto [src, dst] = std::visit([](const auto* hdr) -> std::pair<IpAddr, IpAddr> {
+        using T = std::remove_cvref_t<decltype(*hdr)>;
+        if constexpr (std::is_same_v<T, iphdr>) {
+            return {IpAddr::from_v4(hdr->saddr), IpAddr::from_v4(hdr->daddr)};
+        } else {
+            return {IpAddr::from_v6(hdr->ip6_src.s6_addr), IpAddr::from_v6(hdr->ip6_dst.s6_addr)};
+        }
+    }, packet.network.hdr);
+    auto* conn = ctx->tracker->get_conn(FlowKey {
+        .net_proto = pkt_hdr->hw_protocol,
+        .src = src,
+        .dst = dst,
+        .sport = packet.get_source_port(),
+        .dport = packet.get_dest_port(),
+        .ts_proto = packet.transport.proto,
+    });
 
-    if (!packet.payload.empty() && !conn_iter->second.is_done()) {
-        auto &conn = conn_iter->second;
+    conn->track(packet);
 
-        auto profile_iter = ctx->profiles->find({ packet.get_dest_port(), packet.network_hdr->protocol });
+    if (!packet.payload.empty() && !conn->is_done()) {
+
+        auto profile_iter = ctx->profiles->find({ packet.get_dest_port(), packet.transport.proto });
         assert(profile_iter != (*ctx->profiles).end());
         auto &profile = profile_iter->second;
 
-        conn.reasm_insert(packet);
-        auto packets = conn.reasm_get();
+        conn->reasm_insert(packet);
+        auto packets = conn->reasm_get();
 
         assert(!packets.empty());
         auto res = profile.classifier.classify(packets);
         if (res.first == ClassifyResult::DONE) {
-            conn.set_payload_proto(res.second.value());
-            conn.reasm_reset();
+            conn->set_payload_proto(res.second.value());
+            conn->reasm_reset();
 
-            profile.modifier.modify(packets, conn);
+            profile.modifier.modify(packets, *conn);
 
             for (const auto &send_pkt : packets) {
 
@@ -144,19 +177,19 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
                 }
                 }
             }
-            conn.set_done(true);
+            conn->set_done(true);
         } else if (res.first == ClassifyResult::REASSEMBLING) {
             // Nothing for now
         } else {
-            conn.set_done(true);// if error that means it probably won't be correctly classified, so just drop
+            conn->set_done(true);// if error that means it probably won't be correctly classified, so just drop
 
-            for (const auto &pkt : conn.reasm_get()) {
+            for (const auto &pkt : conn->reasm_get()) {
                 SPDLOG_DEBUG("Packet {} is dropped on Error", pkt.action.packet_id);
                 int ret = send_verdict(ctx->sock, ctx->queue_number, pkt.action.packet_id, NF_ACCEPT);
                 if (ret < 0) { SPDLOG_WARN("Unable to accept packet with id: {}", pkt.action.packet_id); }
             }
 
-            conn.reasm_reset();
+            conn->reasm_reset();
         }
     } else {
         SPDLOG_DEBUG("Packet {} is dropped immediately (no payload or connection is done)", packet.packet_id);

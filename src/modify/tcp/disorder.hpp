@@ -22,7 +22,7 @@ class Disorder : public IModifier
         std::optional<int> seq_offset;
         std::optional<int> ts_offset;
         bool tcp_md5{false};
-        std::optional<std::uint8_t> ipv4_ttl;
+        std::optional<std::uint8_t> ip_ttl;
         std::optional<L7Proto> l7_payload;
         std::optional<Position> seqovl;
         std::optional<std::vector<char>> seqovl_pat;

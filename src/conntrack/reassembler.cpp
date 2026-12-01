@@ -9,7 +9,7 @@
 bool Reassembler::is_duplicate(const PacketView &pkt)
 {
     auto iter = std::ranges::find_if(segs_.begin(), segs_.end(), [&pkt](const Packet &packet) {
-        if (packet.network_hdr()->protocol == IPPROTO_TCP) {
+        if (packet.transport.proto == IPPROTO_TCP) {
             const auto *tcp = static_cast<const tcphdr *>(packet.transport_hdr());
             return ntohl(tcp->seq) == pkt.get_seq().value();
         } else {
@@ -21,7 +21,7 @@ bool Reassembler::is_duplicate(const PacketView &pkt)
 }
 void Reassembler::sort()
 {
-    if (segs_.front().network_hdr()->protocol == IPPROTO_TCP) {
+    if (segs_.front().transport.proto == IPPROTO_TCP) {
         std::sort(segs_.begin(), segs_.end(), [](const Packet &lhs, const Packet &rhs) {
             const auto lhs_seq = parse_packet_view(lhs).get_seq().value();
             const auto rhs_seq = parse_packet_view(rhs).get_seq().value();
@@ -43,7 +43,7 @@ void Reassembler::insert(const PacketView &pkt)
         segs_.push_back(create_packet(pkt));
     } else {
         if (!is_duplicate(pkt)) {
-            if (segs_.front().network_hdr()->protocol == IPPROTO_TCP) {
+            if (segs_.front().transport.proto == IPPROTO_TCP) {
                 if (auto seq_opt = pkt.get_seq();
                     !segs_.empty() && seq_opt.has_value()
                     && parse_packet_view(segs_.back()).get_seq().value() + segs_.back().payload().size()

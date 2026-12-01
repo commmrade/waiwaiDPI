@@ -15,8 +15,8 @@ void Fake::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
        return packet.is_fake_blob;
    });
 
-    if (args_.ipv4_ttl.has_value()) {
-        fooling::ipv4_ttl(filtered_packets, args_.ipv4_ttl.value());
+    if (args_.ip_ttl.has_value()) {
+        fooling::ip_ttl(filtered_packets, args_.ip_ttl.value());
     }
 
     if (args_.ts_offset.has_value()) {
@@ -112,11 +112,11 @@ void Fake::parse_config(const toml::table *table)
         args_.ts_offset.emplace(ts_node->as_integer()->get());
     }
 
-    const auto *ipv4_ttl_node = table->get("ipv4_ttl");
-    if (ipv4_ttl_node != nullptr) {
-        if (!ipv4_ttl_node->is_number()) { throw std::runtime_error("ipv4_ttl must be a number"); }
+    const auto *ip_ttl_node = table->get("ip_ttl");
+    if (ip_ttl_node != nullptr) {
+        if (!ip_ttl_node->is_number()) { throw std::runtime_error("ip_ttl must be a number"); }
 
-        args_.ipv4_ttl.emplace(ipv4_ttl_node->as_integer()->get());
+        args_.ip_ttl.emplace(ip_ttl_node->as_integer()->get());
     }
 
     const auto* repeats_node = table->get("repeats");

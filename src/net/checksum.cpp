@@ -8,58 +8,73 @@
 
 void calc_packet_checksum(Packet &pkt)
 {
-    if (pkt.network_hdr()->protocol == IPPROTO_TCP) {
+    if (pkt.transport.proto == IPPROTO_TCP) {
         auto *tcp = static_cast<tcphdr *>(pkt.transport_hdr());
         tcp->check = 0;
-        tcp->check = calc_transport_checksum(pkt);
+        tcp->check = calc_transport_checksum(parse_packet_view(pkt));
     } else {
         auto* udp = static_cast<udphdr*>(pkt.transport_hdr());
         udp->check = 0;
-        udp->check = calc_transport_checksum(pkt);
+        udp->check = calc_transport_checksum(parse_packet_view(pkt));
     }
 }
 
-std::uint16_t calc_transport_checksum(const Packet &pkt)
+std::uint16_t calc_transport_checksum(const PacketView& pkt)
 {
-    struct pseudo_hdr
-    {
-        std::uint32_t src;
-        std::uint32_t dst;
-        std::uint8_t zero;
-        std::uint8_t proto;
-        std::uint16_t len;
-    } __attribute__((packed));
-
-    const auto pkt_hdr_size = static_cast<std::size_t>(pkt.payload_offset - pkt.transport_offset);
-    const auto payload = pkt.payload();
-
-    pseudo_hdr phdr{};
-    phdr.src = pkt.network_hdr()->saddr;
-    phdr.dst = pkt.network_hdr()->daddr;
-    phdr.zero = 0;
-    phdr.proto = pkt.network_hdr()->protocol;
-    phdr.len = htons(static_cast<std::uint16_t>(pkt_hdr_size + payload.size()));
-
     std::uint32_t sum = 0;
 
-    auto add_bytes = [&sum](const char *data, std::size_t len) {
+    // Sums big-endian 16-bit words. No ntohs/memcpy needed, and no alignment issues.
+    const auto add_bytes = [&sum](const void* p, std::size_t len) {
+        const auto* d = static_cast<const unsigned char*>(p);
         std::size_t i = 0;
         for (; i + 1 < len; i += 2) {
-            std::uint16_t word = 0;
-            std::memcpy(&word, data + i, 2);
-            sum += ntohs(word);
+            sum += (static_cast<std::uint32_t>(d[i]) << 8) | d[i + 1];
         }
         if (i < len) {
-            auto const word = static_cast<std::uint16_t>(static_cast<std::uint8_t>(data[i]) << 8);
-            sum += word;
+            sum += static_cast<std::uint32_t>(d[i]) << 8;
         }
     };
 
-    add_bytes(reinterpret_cast<const char *>(&phdr), sizeof(phdr));
-    add_bytes(reinterpret_cast<const char *>(pkt.transport_hdr()), pkt_hdr_size);
-    add_bytes(payload.data(), payload.size());
+    const std::size_t hdr_len = pkt.transport_hdr_len();
+    const std::size_t l4_len  = hdr_len + pkt.payload.size();
 
-    while (sum >> 16) { sum = (sum & 0xFFFF) + (sum >> 16); }
+    // Pseudo-header: only the addresses differ between v4 and v6
+    std::visit([&](const auto* hdr) {
+        using T = std::remove_cvref_t<decltype(*hdr)>;
+        if constexpr (std::is_same_v<T, iphdr>) {
+            add_bytes(&hdr->saddr, sizeof(hdr->saddr));   // 4 bytes
+            add_bytes(&hdr->daddr, sizeof(hdr->daddr));
+        } else {
+            add_bytes(&hdr->ip6_src, sizeof(hdr->ip6_src)); // 16 bytes
+            add_bytes(&hdr->ip6_dst, sizeof(hdr->ip6_dst));
+        }
+    }, pkt.network.hdr);
 
-    return htons(static_cast<std::uint16_t>(~sum));
+    // Length and protocol. v4 uses a 16-bit length, v6 a 32-bit one (high half is 0 for v4).
+    // The zero padding bytes contribute nothing, so adding numeric values is enough.
+    sum += static_cast<std::uint32_t>(l4_len >> 16);
+    sum += static_cast<std::uint32_t>(l4_len & 0xFFFF);
+    sum += pkt.transport.proto;
+
+    // Transport header, skipping the checksum field itself (treated as zero)
+    const auto* th = reinterpret_cast<const unsigned char*>(pkt.packet.data()) + pkt.transport.offset;
+    const std::size_t csum_off = (pkt.transport.proto == IPPROTO_TCP) ? 16 : 6; // UDP: 6
+    add_bytes(th, csum_off);
+    add_bytes(th + csum_off + 2, hdr_len - csum_off - 2);
+
+    // Payload (the only part that can be odd-length, so it must be summed last)
+    add_bytes(pkt.payload.data(), pkt.payload.size());
+
+    while (sum >> 16) {
+        sum = (sum & 0xFFFF) + (sum >> 16);
+    }
+
+    auto csum = static_cast<std::uint16_t>(~sum);
+
+    // UDP: a computed 0 is transmitted as 0xFFFF (0 means "no checksum")
+    if (pkt.transport.proto == IPPROTO_UDP && csum == 0) {
+        csum = 0xFFFF;
+    }
+
+    return htons(csum); // network order, ready to write into the header
 }

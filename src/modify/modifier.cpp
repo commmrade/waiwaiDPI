@@ -12,9 +12,9 @@
 
 bool Modifier::filter(const std::vector<Packet> &packets, std::span<const char> full_payload, const Markers &markers)
 {
-    if (ips_.has_value()) {
-        if (!std::ranges::contains(ips_.value(), packets.front().network_hdr()->saddr)) { return false; }
-    }
+    // if (ips_.has_value()) {
+        // if (!std::ranges::contains(ips_.value(), packets.front().network_hdr()->saddr)) { return false; }
+    // }
     if (hosts_.has_value()) {
         if (!markers.hoststart.has_value() || !markers.hostend.has_value()) { return true; }
 

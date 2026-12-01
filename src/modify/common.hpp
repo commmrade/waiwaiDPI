@@ -122,7 +122,7 @@ std::vector<char> concat_tcp(Range& packets)
 template<std::ranges::range Range>
 std::vector<char> concat(Range& packets, const L7Proto payload_proto)
 {
-    if (packets.front().network_hdr()->protocol == IPPROTO_TCP) {
+    if (packets.front().transport.proto == IPPROTO_TCP) {
         return concat_tcp(packets);
     } else if (payload_proto == L7Proto::QUIC) {
         return concat_quic(packets);

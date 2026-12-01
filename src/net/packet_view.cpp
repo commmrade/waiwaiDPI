@@ -4,6 +4,8 @@
 
 #include "packet_view.hpp"
 #include <cstring>
+#include <ostream>
+#include <print>
 #include <stdexcept>
 
 std::uint16_t PacketView::get_source_port() const
@@ -182,6 +184,7 @@ PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t n
         pkt.transport.proto = t_proto;
         pkt.transport.offset = t_off;
     } else {
+        std::println("{:04x} vs {:04x}", network_proto, ETH_P_IP);
         throw std::runtime_error("Funny Network proto number");
     }
 

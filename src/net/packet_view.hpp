@@ -106,7 +106,7 @@ struct Packet
     }
 };
 
-[[nodiscard]] PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto = 0x0800);
+[[nodiscard]] PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto);
 [[nodiscard]] PacketView parse_packet_view(const Packet &packet);
 [[nodiscard]] Packet create_packet(const PacketView& view);
 [[nodiscard]] Packet create_packet_from(const PacketView& pkt, std::span<const char> new_payload);

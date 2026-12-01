@@ -8,8 +8,10 @@
 #include "net/protocol.hpp"
 #include "reassembler.hpp"
 #include "util/hash.hpp"
+#include "net/ip.hpp"
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <span>
 #include <unordered_map>
@@ -29,7 +31,7 @@ public:
         // helpers
         std::uint32_t expected_seq{};
 
-        int mss{536}; // According to RFC xxxx, TCP Default MSS is 536 bytes (for IPV4)
+        int mss{536}; // According to RFC xxxx, TCP Default MSS is 536 bytes (for ip)
     };
     struct Udp
     {
@@ -45,7 +47,7 @@ private:
 
     L7Proto payload_proto_{ L7Proto::UNKNOWN };
 
-    std::uint32_t saddr_{};
+    IpAddr saddr_;
 
     std::uint8_t l4_proto_{};
     std::variant<std::monostate, Tcp, Udp> l4_state_;
@@ -61,13 +63,9 @@ public:
     void track(const PacketView &packet);
     void track_transport(const PacketView &packet);
 
-    void set_source_addr(const std::uint32_t saddr)
+    void set_source_addr(const IpAddr& addr)
     {
-        saddr_ = saddr;
-    }
-    std::uint32_t get_source_addr() const
-    {
-        return saddr_;
+        saddr_ = addr;
     }
 
     static constexpr auto MAX_REASM_SEGMENTS()
@@ -108,39 +106,52 @@ public:
     void set_done(bool value) { is_done_ = value; }
 };
 
-namespace std {
-template<>
-struct hash<std::tuple<std::uint32_t, std::uint16_t, std::uint32_t, std::uint16_t, int>>
+
+
+struct FlowKey
 {
-    std::size_t operator()(const std::tuple<std::uint32_t, std::uint16_t, std::uint32_t, std::uint16_t, int>& val) const noexcept
+    std::uint16_t net_proto;
+    IpAddr src, dst;
+    std::uint16_t sport{}, dport{};
+    std::uint8_t ts_proto;
+
+    bool operator==(const FlowKey&) const = default;
+};
+
+struct FlowKeyHash {
+    std::size_t operator()(const FlowKey& k) const noexcept
     {
         std::size_t seed = 0;
-        hash_combine(seed, std::get<0>(val));
-        hash_combine(seed, std::get<1>(val));
-        hash_combine(seed, std::get<2>(val));
-        hash_combine(seed, std::get<3>(val));
-        hash_combine(seed, std::get<4>(val));
+        hash_addr(seed, k.src);
+        hash_addr(seed, k.dst);
+        hash_combine(seed, k.sport);
+        hash_combine(seed, k.dport);
+        hash_combine(seed, k.ts_proto);
+        hash_combine(seed, k.net_proto);
         return seed;
     }
+
+private:
+    static void hash_addr(std::size_t& seed, const IpAddr& a) noexcept
+    {
+        std::array<std::uint64_t, 2> w{};
+        std::memcpy(w.data(), a.bytes.data(), 16);
+        hash_combine(seed, w[0]);
+        hash_combine(seed, w[1]);
+    }
 };
-}
 
 class ConnTracker
 {
 private:
-    std::unordered_map<std::tuple<std::uint32_t, std::uint16_t, std::uint32_t, std::uint16_t, int>, Connection> conns_;
+    std::unordered_map<FlowKey, Connection, FlowKeyHash> conns_;
 
     // TODO: make it per conn.
     static int timeout_for_tcp_state(const Connection::Tcp::TcpState state);
-
 public:
     void clear_dead_connections(mnl_socket* sock, const std::uint32_t queue_num);
 
-    std::unordered_map<std::tuple<unsigned, unsigned short, unsigned, unsigned short, int>, Connection>::iterator get_conn(const std::uint32_t saddr,
-        const std::uint16_t source,
-        const std::uint32_t daddr,
-        const std::uint16_t dest,
-        const int proto);
+    Connection* get_conn(const FlowKey& key);
 
     std::size_t count() const
     {
