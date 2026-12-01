@@ -143,11 +143,11 @@ static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const char> 
 
     if (!check_transport(ip6->ip6_nxt)) {
         auto skip_opt = [&] -> std::uint8_t {
-            const auto* ext = reinterpret_cast<const ip6_ext*>(packet.data());
-            if (packet.size() < sizeof(*ext)) {
+            if (packet.size() < sizeof(ip6_ext)) {
                 throw std::runtime_error("ill formed ipv6 extension");
             }
 
+            const auto* ext = reinterpret_cast<const ip6_ext*>(packet.data());
             const auto opt_size = (ext->ip6e_len + 1) * 8;
             if (packet.size() < static_cast<std::size_t>(opt_size)) {
                 throw std::runtime_error("Ill formed header");
