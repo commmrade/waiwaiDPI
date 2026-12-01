@@ -9,11 +9,21 @@
 #include <string_view>
 
 namespace iptables {
-void close_pipe(FILE* pipe);
 
-bool rule_exists(const std::string_view rule);
-void rule_add(const std::string_view rule);
-void rule_remove(const std::string_view rule);
+
+namespace detail {
+    void close_pipe(FILE* pipe);
+
+    bool rule_exists_v4(const std::string_view rule);
+    bool rule_exists_v6(const std::string_view rule);
+
+    void rule_exec(const std::string_view rule);
+}
+
+bool rule_exists(const std::string_view rule, const std::string_view family);
+void rule_add(const std::string_view rule, const std::string_view family);
+void rule_remove(const std::string_view rule, const std::string_view family);
+
 } // namespace iptables
 
 #endif// WAIWAIDPI_IPTABLES_HPP

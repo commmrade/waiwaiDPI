@@ -219,11 +219,13 @@ int main(int argc, char *argv[])
     argh::parser const cmdl(argc, argv);
     std::string cfg_path;
     std::uint32_t queue_number = 1489;
+    std::string family;
     if (!(cmdl("config") >> cfg_path)) {
         throw std::runtime_error("No config path");
         return -1;
     }
     cmdl("queue-number") >> queue_number;
+    cmdl("family", "inet") >> family;
 
     if (!std::filesystem::exists(cfg_path)) {
         throw std::runtime_error(std::format("Such file '{}' does not exist", cfg_path));
@@ -233,12 +235,12 @@ int main(int argc, char *argv[])
     }
 
     int mark = 0x14;
-    if (!iptables::rule_exists(std::format("-A OUTPUT -m mark --mark {} -j ACCEPT", mark))) {
-        iptables::rule_add(std::format("iptables -A OUTPUT -m mark --mark {} -j ACCEPT", mark));
+    if (!iptables::rule_exists(std::format("-A OUTPUT -m mark --mark {} -j ACCEPT", mark), family)) {
+        iptables::rule_add(std::format("-A OUTPUT -m mark --mark {} -j ACCEPT", mark), family);
     }
 
     ConnTracker tracker{};
-    auto profiles = build_profiles(cfg_path, tracker, queue_number);
+    auto profiles = build_profiles(cfg_path, tracker, queue_number, family);
 
     ret = 0;
 
@@ -346,7 +348,7 @@ int main(int argc, char *argv[])
             throw std::runtime_error("Unknown protocol");
         }
         iptables::rule_remove(
-            std::format("iptables -D OUTPUT -p {} -m {} --dport {} "
+            std::format("-D OUTPUT -p {} -m {} --dport {} "
                         "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
                         "-j NFQUEUE --queue-num {}",
                 protocol_str,
@@ -354,9 +356,9 @@ int main(int argc, char *argv[])
                 profile.first.first,
                 Connection::MAX_REASM_SEGMENTS(),
                 queue_number)
-                .c_str());
+                .c_str(), family);
     }
-    iptables::rule_remove(std::format("iptables -D OUTPUT -m mark --mark {} -j ACCEPT", mark));
+    iptables::rule_remove(std::format("-D OUTPUT -m mark --mark {} -j ACCEPT", mark), family);
 
     mnl_socket_close(socket);
     return EXIT_SUCCESS;

@@ -83,7 +83,7 @@ std::unique_ptr<IModifier> create_modifier(const std::string_view name, const in
 }
 
 std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
-    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, const std::uint32_t queue_number)
+    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, const std::uint32_t queue_number, const std::string_view family)
 {
     toml::table tbl = toml::parse_file(cfg_path);
     const toml::table *profiles = tbl["profile"].as_table();
@@ -193,6 +193,7 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
 
 
         // set up a rule
+
         if (!iptables::rule_exists(std::format("-A OUTPUT -p {} -m {} --dport {} "
                                      "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
                                      "-j NFQUEUE --queue-num {}",
@@ -200,15 +201,15 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
                 protocol_str,
                 port,
                 Connection::MAX_REASM_SEGMENTS(),
-                queue_number))) {
+                queue_number), family)) {
             iptables::rule_add(
-                std::format("iptables -A OUTPUT -p {} --dport {} "
+                std::format("-A OUTPUT -p {} --dport {} "
                             "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
                             "-j NFQUEUE --queue-num {}",
                     protocol_str,
                     port,
                     Connection::MAX_REASM_SEGMENTS(),
-                    queue_number));
+                    queue_number), family);
         }
     }
 
