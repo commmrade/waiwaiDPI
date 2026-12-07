@@ -108,7 +108,7 @@ void NfTables::send_rule(nftnl_rule *rule)
     mnl_nlmsg_batch_next(batch.get());
     ++seq;
 
-    auto* nlh = nftnl_nlmsg_build_hdr(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), NFT_MSG_NEWRULE, family_, NLM_F_CREATE | NLM_F_ACK, seq);
+    auto* nlh = nftnl_nlmsg_build_hdr(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), NFT_MSG_NEWRULE, family_, NLM_F_CREATE | NLM_F_APPEND | NLM_F_ACK, seq);
     nftnl_rule_nlmsg_build_payload(nlh, rule);
     mnl_nlmsg_batch_next(batch.get());
     ++seq;
