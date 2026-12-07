@@ -8,11 +8,13 @@
 #include "sys/firewall/firewall.hpp"
 #include <vector>
 
+class nftnl_rule;
 class NfTables
 {
     std::vector<char> buf_;
     std::uint16_t family_;
 
+    void send_rule(nftnl_rule* rule);
     void send(const void* req, const std::size_t size);
 public:
     explicit NfTables(const std::string_view family);

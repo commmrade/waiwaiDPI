@@ -97,6 +97,28 @@ static std::uint16_t get_family_from_str(const std::string_view family)
     }
 }
 
+void NfTables::send_rule(nftnl_rule *rule)
+{
+    batch_ptr const batch{mnl_nlmsg_batch_start(buf_.data(), buf_.size()), [](mnl_nlmsg_batch* batch) {
+        mnl_nlmsg_batch_stop(batch);
+    }};
+
+    std::uint32_t seq = 0;
+    nftnl_batch_begin(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), seq);
+    mnl_nlmsg_batch_next(batch.get());
+    ++seq;
+
+    auto* nlh = nftnl_nlmsg_build_hdr(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), NFT_MSG_NEWRULE, family_, NLM_F_CREATE | NLM_F_ACK, seq);
+    nftnl_rule_nlmsg_build_payload(nlh, rule);
+    mnl_nlmsg_batch_next(batch.get());
+    ++seq;
+
+    nftnl_batch_end(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), seq);
+    mnl_nlmsg_batch_next(batch.get());
+
+    send(mnl_nlmsg_batch_head(batch.get()), mnl_nlmsg_batch_size(batch.get()));
+}
+
 void NfTables::send(const void *req, const std::size_t size)
 {
     mnl_sock_ptr const sock{mnl_socket_open(NETLINK_NETFILTER), [](mnl_socket* sock) {
@@ -177,24 +199,7 @@ void NfTables::add_mark(const int mark)
         nftnl_rule_add_expr(rule.get(), imm_expr);
     }
 
-    batch_ptr const batch{mnl_nlmsg_batch_start(buf_.data(), buf_.size()), [](mnl_nlmsg_batch* batch) {
-        mnl_nlmsg_batch_stop(batch);
-    }};
-
-    std::uint32_t seq = 0;
-    nftnl_batch_begin(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), seq);
-    mnl_nlmsg_batch_next(batch.get());
-    ++seq;
-
-    auto* nlh = nftnl_nlmsg_build_hdr(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), NFT_MSG_NEWRULE, family_, NLM_F_CREATE | NLM_F_ACK, seq);
-    nftnl_rule_nlmsg_build_payload(nlh, rule.get());
-    mnl_nlmsg_batch_next(batch.get());
-    ++seq;
-
-    nftnl_batch_end(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), seq);
-    mnl_nlmsg_batch_next(batch.get());
-
-    send(mnl_nlmsg_batch_head(batch.get()), mnl_nlmsg_batch_size(batch.get()));
+    send_rule(rule.get());
 }
 void NfTables::add_filter(const std::uint8_t ts_proto,
     const std::uint16_t dport,
@@ -280,25 +285,7 @@ void NfTables::add_filter(const std::uint8_t ts_proto,
         nftnl_rule_add_expr(rule.get(), q_expr);
     }
 
-    batch_ptr const batch{mnl_nlmsg_batch_start(buf_.data(), buf_.size()), [](mnl_nlmsg_batch* batch) {
-        mnl_nlmsg_batch_stop(batch);
-    }};
-
-    std::uint32_t seq = 0;
-    nftnl_batch_begin(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), seq);
-    mnl_nlmsg_batch_next(batch.get());
-    ++seq;
-
-    auto* nlh = nftnl_nlmsg_build_hdr(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), NFT_MSG_NEWRULE, family_, NLM_F_CREATE | NLM_F_APPEND | NLM_F_ACK, seq);
-    nftnl_rule_nlmsg_build_payload(nlh, rule.get());
-    mnl_nlmsg_batch_next(batch.get());
-    ++seq;
-
-    nftnl_batch_end(static_cast<char*>(mnl_nlmsg_batch_current(batch.get())), seq);
-    mnl_nlmsg_batch_next(batch.get());
-
-    send(mnl_nlmsg_batch_head(batch.get()), mnl_nlmsg_batch_size(batch.get()));
-
+    send_rule(rule.get());
 }
 
 void NfTables::init()
