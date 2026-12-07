@@ -83,7 +83,7 @@ std::unique_ptr<IModifier> create_modifier(const std::string_view name, const in
 }
 
 std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
-    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, IpTables& fw, const std::uint32_t queue_number, const std::string_view family)
+    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, NfTables& fw, const std::uint32_t queue_number, const std::string_view family)
 {
     toml::table tbl = toml::parse_file(cfg_path);
     const toml::table *profiles = tbl["profile"].as_table();

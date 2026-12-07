@@ -101,7 +101,7 @@ static std::string convert_ts_proto_to_str(const std::uint8_t ts_proto)
     throw std::exception{};
 }
 
-int IpTables::add_filter(const std::uint8_t ts_proto,
+void IpTables::add_filter(const std::uint8_t ts_proto,
     const std::uint16_t dport,
     const std::size_t packets_n,
     const std::uint32_t queue_num)
@@ -115,10 +115,8 @@ int IpTables::add_filter(const std::uint8_t ts_proto,
                            packets_n,
                            queue_num),
         family_);
-    return 0;
 }
-int IpTables::add_mark(const int mark)
+void IpTables::add_mark(const int mark)
 {
     detail::rule_add(std::format("-A WAIWAIDPI -m mark --mark {} -j ACCEPT", mark), family_);
-    return 0;
 }

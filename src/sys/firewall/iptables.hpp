@@ -18,8 +18,8 @@ public:
     ~IpTables();
     void flush();
 
-    int add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num);
-    int add_mark(const int mark);
+    void add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num);
+    void add_mark(const int mark);
 };
 
 namespace detail {

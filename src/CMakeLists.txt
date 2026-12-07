@@ -1,4 +1,6 @@
 find_package(PkgConfig REQUIRED)
+
+pkg_check_modules(LIBNFTNL REQUIRED IMPORTED_TARGET libnftnl)
 pkg_check_modules(MNL REQUIRED libmnl)
 pkg_check_modules(NETFILTER_QUEUE REQUIRED libnetfilter_queue)
 
@@ -74,6 +76,7 @@ target_link_libraries(
           ${MNL_LIBRARIES}
           ${NETFILTER_QUEUE_LIBRARIES}
           cryptopp::cryptopp
+          PkgConfig::LIBNFTNL
 )
 
 waiwaiDPI_configure_linker(main)

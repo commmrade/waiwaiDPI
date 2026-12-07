@@ -7,7 +7,8 @@
 #include <string_view>
 #include <cstdint>
 
-static constexpr inline std::string_view TABLE_NAME = "WAIWAIDPI";
+static constexpr inline std::string_view DEFAULT_TABLE_NAME = "WAIWAIDPI";
+
 
 /*
 auto fw = make_firewall(fwtype: string); -- factory

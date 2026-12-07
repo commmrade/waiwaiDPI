@@ -70,7 +70,7 @@ public:
 
     static constexpr auto MAX_REASM_SEGMENTS()
     {
-        return 20;
+        return 10;
     }
 
     [[nodiscard]] std::uint8_t get_l4_proto() const { return l4_proto_; }

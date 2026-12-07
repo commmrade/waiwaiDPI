@@ -22,6 +22,9 @@
 #include <print>
 #include <toml++/toml.hpp>
 #define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
+#include "sys/firewall/nftables.hpp"
+
+
 #include <spdlog/spdlog.h>
 
 struct Context
@@ -234,10 +237,9 @@ int main(int argc, char *argv[])
         throw std::runtime_error("Such queue number cannot be used!");
     }
 
-    IpTables fw(family);
+    NfTables fw{family};
 
     int mark = 0x14;
-
     fw.add_mark(mark);
 
     ConnTracker tracker{};
