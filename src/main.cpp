@@ -3,7 +3,6 @@
 #include "config/profile.hpp"
 #include "conntrack/conn_tracker.hpp"
 #include "net/consts.hpp"
-#include "sys/firewall/iptables.hpp"
 #include "sys/nfq.hpp"
 #include <arpa/inet.h>
 #include <cassert>
@@ -22,9 +21,6 @@
 #include <print>
 #include <toml++/toml.hpp>
 #define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
-#include "sys/firewall/nftables.hpp"
-
-
 #include <spdlog/spdlog.h>
 
 struct Context

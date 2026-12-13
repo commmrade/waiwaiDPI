@@ -30,7 +30,7 @@ std::vector<char> concat_sorted(Range& packets)
 
     full_payload.reserve(payload_size);
 
-    for (const auto pkt : packets) {
+    for (const auto& pkt : packets) {
         const auto& payload = pkt.payload();
         full_payload.insert(full_payload.end(), payload.begin(), payload.end());
     }

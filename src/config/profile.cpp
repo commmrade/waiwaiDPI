@@ -3,8 +3,7 @@
 //
 
 #include "profile.hpp"
-#include "../modify/common/fake.hpp"
-#include "../sys/firewall/iptables.hpp"
+#include "modify/common/fake.hpp"
 #include "classify/tcp/http_classifier.hpp"
 #include "classify/tcp/tls_classifier.hpp"
 #include "classify/udp/quic_classifier.hpp"

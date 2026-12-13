@@ -6,8 +6,7 @@
 #define WAIWAIDPI_PROFILE_HPP
 #include "classify/classifier.hpp"
 #include "modify/modifier.hpp"
-#include "sys/firewall/iptables.hpp"
-#include "sys/firewall/nftables.hpp"
+#include "sys/firewall/firewall.hpp"
 
 #include <print>
 #include <toml++/impl/table.hpp>

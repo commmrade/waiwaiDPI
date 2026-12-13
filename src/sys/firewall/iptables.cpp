@@ -2,13 +2,10 @@
 // Created by klewy on 9/21/26.
 //
 
-#include "sys/firewall/iptables.hpp"
-
 #include "conntrack/conn_tracker.hpp"
-
 #include <cstring>
 #include <print>
-
+#include "sys/firewall/iptables.hpp"
 
 namespace detail {
     static void exec(const std::string_view rule, const std::string_view family)
