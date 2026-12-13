@@ -1,7 +1,3 @@
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(MNL REQUIRED libmnl)
-pkg_check_modules(NETFILTER_QUEUE REQUIRED libnetfilter_queue)
-
 add_executable(main main.cpp
         classify/classifier.hpp
         sys/nfq.hpp
@@ -24,8 +20,6 @@ add_executable(main main.cpp
         util/hash.hpp
         config/profile.cpp
         config/profile.hpp
-        sys/iptables.cpp
-        sys/iptables.hpp
         modify/args.hpp
         modify/tcp/splitter.cpp
         modify/tcp/splitter.hpp
@@ -55,6 +49,9 @@ add_executable(main main.cpp
         modify/common/fake.hpp
         modify/fooling.cpp
         modify/fooling.hpp
+        net/ip.hpp
+        sys/firewall/firewall.cpp
+        sys/firewall/firewall.hpp
 )
 
 target_include_directories(main PUBLIC ${MNL_INCLUDE_DIRS} ${NETFILTER_QUEUE_INCLUDE_DIRS})
@@ -66,10 +63,29 @@ target_link_libraries(
           lefticus::tools
           argh
           tomlplusplus
-          ${MNL_LIBRARIES}
-          ${NETFILTER_QUEUE_LIBRARIES}
           cryptopp::cryptopp
+          ${NETFILTER_QUEUE_LIBRARIES}
+          ${MNL_LIBRARIES}
 )
+
+if(waiwaiDPI_ENABLE_NFTABLES)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBNFTNL REQUIRED IMPORTED_TARGET libnftnl)
+    target_sources(main PRIVATE
+            sys/firewall/nftables.cpp
+            sys/firewall/nftables.hpp
+    )
+    target_link_libraries(main PRIVATE PkgConfig::LIBNFTNL)
+    target_compile_definitions(main PRIVATE WAIWAIDPI_ENABLE_NFTABLES)
+endif()
+
+if(waiwaiDPI_ENABLE_IPTABLES)
+    target_sources(main PRIVATE
+            sys/firewall/iptables.cpp
+            sys/firewall/iptables.hpp
+    )
+    target_compile_definitions(main PRIVATE WAIWAIDPI_ENABLE_IPTABLES)
+endif()
 
 waiwaiDPI_configure_linker(main)
 

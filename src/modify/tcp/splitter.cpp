@@ -21,8 +21,8 @@ void Splitter::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
         return packet.is_fake_blob;
     });
 
-    if (args_.ipv4_ttl.has_value()) {
-        fooling::ipv4_ttl(filtered_packets, args_.ipv4_ttl.value());
+    if (args_.ip_ttl.has_value()) {
+        fooling::ip_ttl(filtered_packets, args_.ip_ttl.value());
     }
 
     if (args_.ts_offset.has_value()) {
@@ -74,8 +74,8 @@ void Splitter::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.ipv4_ttl.has_value()) {
-        fooling::ipv4_ttl(filtered_packets, args_.ipv4_ttl.value());
+    if (args_.ip_ttl.has_value()) {
+        fooling::ip_ttl(filtered_packets, args_.ip_ttl.value());
     }
 
     if (args_.ts_offset.has_value()) {
@@ -145,10 +145,15 @@ void Splitter::seqovl(std::vector<Packet> &packets, const Connection &conn)
         packet_pl.size());
 
     auto *tcp = static_cast<tcphdr *>(packet.transport_hdr());
-    auto *ip = packet.network_hdr();
 
-    const auto mss =
-        static_cast<std::size_t>(conn.get_mss()) - (ip->ihl * 4 - sizeof(iphdr)) - (tcp->doff * 4 - sizeof(*tcp));
+    unsigned long mss = 0;
+    if (packet.network.proto == ETH_P_IP) {
+        const auto *ip = static_cast<const iphdr*>(packet.network_hdr());
+        mss = static_cast<std::size_t>(conn.get_mss()) - (ip->ihl * 4 - sizeof(iphdr)) - (tcp->doff * 4 - sizeof(*tcp));
+    } else { // IPv6
+        const auto* ip = static_cast<const ip6_hdr*>(packet.network_hdr());
+        mss = static_cast<std::size_t>(conn.get_mss()) - ip->ip6_plen - (packet.packet.size() - packet.payload_offset) - (packet.payload_offset - packet.transport.offset);
+    }
 
     if (new_payload.size() > mss) {
         auto start_seq = ntohl(tcp->seq) - static_cast<std::uint32_t>(args_.seqovl.value());
@@ -259,11 +264,11 @@ void Splitter::parse_config(const toml::table *table)
         args_.ts_offset.emplace(ts_node->as_integer()->get());
     }
 
-    const auto *ipv4_ttl_node = table->get("ipv4_ttl");
-    if (ipv4_ttl_node != nullptr) {
-        if (!ipv4_ttl_node->is_number()) { throw std::runtime_error("ipv4_ttl must be a number"); }
+    const auto *ip_ttl_node = table->get("ip_ttl");
+    if (ip_ttl_node != nullptr) {
+        if (!ip_ttl_node->is_number()) { throw std::runtime_error("ip_ttl must be a number"); }
 
-        args_.ipv4_ttl.emplace(ipv4_ttl_node->as_integer()->get());
+        args_.ip_ttl.emplace(ip_ttl_node->as_integer()->get());
     }
 
     const auto *l7_proto_node = table->get("l7_payload");

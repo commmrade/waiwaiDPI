@@ -78,10 +78,12 @@ void split_and_insert_packets_tcp(std::ranges::iterator_t<Range> iter,
     if (pkt.action.action == PacketAction::Action::ACCEPT) { pkt.action.action = PacketAction::Action::DROP_AND_SEND; }
 
     tcp = static_cast<tcphdr *>(pkt.transport_hdr());
-    auto *iph = pkt.network_hdr();
 
-    iph->tot_len = htons((iph->ihl * 4) + (tcp->doff * 4) + static_cast<std::uint16_t>(pkt.payload().size()));
-    calc_packet_checksum(pkt);
+    if (pkt.network.proto == ETH_P_IP) {
+        auto *iph = static_cast<iphdr*>(pkt.network_hdr());
+        iph->tot_len = htons((iph->ihl * 4) + (tcp->doff * 4) + static_cast<std::uint16_t>(pkt.payload().size()));
+        calc_packet_checksum(pkt);
+    }
 
     if constexpr (requires { packets.insert(iter + 1, std::move(second)); }) {
         packets.insert(iter + 1, std::move(second));
@@ -177,7 +179,7 @@ namespace split {
             return { true };
         }
 
-        if (packets.front().network_hdr()->protocol == IPPROTO_TCP) {
+        if (packets.front().transport.proto == IPPROTO_TCP) {
             helpers::split_and_insert_packets_tcp(iter, split_pos_relative_to_packet, packets);
         } else {
             return std::unexpected{ "Wasn't able to split packets because other protocols besides TCP are not supported" };

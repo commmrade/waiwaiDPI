@@ -121,6 +121,13 @@ macro(waiwaiDPI_setup_options)
     set(DEFAULT_FUZZER OFF)
   endif()
 
+  option(waiwaiDPI_ENABLE_NFTABLES "Enable NFTables support and link its dependencies" ON)
+  option(waiwaiDPI_ENABLE_IPTABLES "Enable IPTables support and link its dependencies" ON)
+
+  if (NOT waiwaiDPI_ENABLE_NFTABLES AND NOT waiwaiDPI_ENABLE_IPTABLES)
+    message(FATAL_ERROR "You must enable at least 1 firewall backend")
+  endif ()
+
   option(waiwaiDPI_BUILD_FUZZ_TESTS "Enable fuzz testing executable" ${DEFAULT_FUZZER})
 
 endmacro()
@@ -233,4 +240,6 @@ macro(waiwaiDPI_local_options)
     waiwaiDPI_enable_hardening(waiwaiDPI_options OFF ${ENABLE_UBSAN_MINIMAL_RUNTIME})
   endif()
 
+  # Firewall options
+  option(waiwaiDPI_ENABLE_IPO "Enable IPO/LTO" OFF)
 endmacro()

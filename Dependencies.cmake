@@ -80,4 +80,14 @@ function(waiwaiDPI_setup_dependencies)
       "CRYPTOPP_8_9_0")
   endif()
 
+  find_package(PkgConfig REQUIRED)
+
+  pkg_check_modules(NETFILTER_QUEUE REQUIRED libnetfilter_queue)
+  pkg_check_modules(MNL REQUIRED libmnl)
+
+  if (waiwaiDPI_ENABLE_NFTABLES)
+    pkg_check_modules(LIBNFTNL REQUIRED IMPORTED_TARGET libnftnl)
+  endif ()
+  # IpTables does not require dependencies
+
 endfunction()

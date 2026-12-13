@@ -6,12 +6,15 @@
 #define WAIWAIDPI_PACKET_HPP
 
 #include <cstdint>
+#include <linux/if_ether.h>
 #include <netinet/in.h>
 #include <netinet/ip.h>
+#include <netinet/ip6.h>
 #include <netinet/tcp.h>
 #include <netinet/udp.h>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <variant>
 #include <vector>
 
@@ -20,8 +23,17 @@ struct PacketView
     std::span<const char> packet;
     std::span<const char> payload;
 
-    const iphdr *network_hdr{ nullptr };
-    std::variant<const tcphdr *, const udphdr *> transport_hdr;
+    struct
+    {
+        std::variant<const iphdr*, const ip6_hdr*> hdr;
+        std::uint16_t proto;
+    } network;
+    struct
+    {
+        std::variant<const tcphdr *, const udphdr *> hdr;
+        std::ptrdiff_t offset;
+        std::uint8_t proto;
+    } transport;
 
     std::uint32_t packet_id{};
 
@@ -46,30 +58,42 @@ struct Packet
 {
     std::vector<char> packet;
 
-    std::ptrdiff_t network_offset{0};
-    std::ptrdiff_t transport_offset{};
+    struct
+    {
+        std::ptrdiff_t offset{0};
+        std::uint16_t proto;
+    } network;
+    struct
+    {
+        std::ptrdiff_t offset;
+        std::uint8_t proto;
+    } transport;
+
     std::ptrdiff_t payload_offset{};
 
     PacketAction action{ .packet_id = 0, .action = PacketAction::Action::SEND };
 
     bool is_fake_blob{false};
 
-    iphdr* network_hdr()
+    void* network_hdr()
     {
-        return reinterpret_cast<iphdr*>(std::next(packet.data(), network_offset));
+        return static_cast<void*>(std::next(packet.data(), network.offset));
     }
-    [[nodiscard]] const iphdr* network_hdr() const
+    [[nodiscard]] const void* network_hdr() const
     {
-        return reinterpret_cast<const iphdr*>(std::next(packet.data(), network_offset));
+        return static_cast<const void*>(std::next(packet.data(), network.offset));
     }
+
     void* transport_hdr()
     {
-        return static_cast<void*>(std::next(packet.data(), transport_offset));
+        return static_cast<void*>(std::next(packet.data(), transport.offset));
     }
+
     [[nodiscard]] const void* transport_hdr() const
     {
-        return static_cast<const void*>(std::next(packet.data(), transport_offset));
+        return static_cast<const void*>(std::next(packet.data(), transport.offset));
     }
+
     std::span<char> payload()
     {
         std::span<char> const packet_span{packet};
@@ -82,7 +106,7 @@ struct Packet
     }
 };
 
-[[nodiscard]] PacketView parse_packet_view(std::span<const char> packet);
+[[nodiscard]] PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto);
 [[nodiscard]] PacketView parse_packet_view(const Packet &packet);
 [[nodiscard]] Packet create_packet(const PacketView& view);
 [[nodiscard]] Packet create_packet_from(const PacketView& pkt, std::span<const char> new_payload);

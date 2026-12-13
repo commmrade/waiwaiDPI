@@ -6,6 +6,8 @@
 #define WAIWAIDPI_PROFILE_HPP
 #include "classify/classifier.hpp"
 #include "modify/modifier.hpp"
+#include "sys/firewall/firewall.hpp"
+
 #include <print>
 #include <toml++/impl/table.hpp>
 #include <unordered_set>
@@ -27,6 +29,6 @@ struct pair_hash
 
 std::unique_ptr<PayloadClassifier> create_classifier(const std::string_view name, const int transport_proto, const toml::table* table);
 std::unique_ptr<IModifier> create_modifier(const std::string_view name, const int transport_proto, const toml::table* table);
-std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash> build_profiles(const std::string_view cfg_path, const ConnTracker& tracker, const std::uint32_t queue_number);
+std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash> build_profiles(const std::string_view cfg_path, const ConnTracker& tracker, FirewallIface& fw, const std::uint32_t queue_number, const std::string_view family);
 
 #endif// WAIWAIDPI_PROFILE_HPP

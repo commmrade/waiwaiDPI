@@ -44,7 +44,7 @@ static std::optional<std::size_t> calculate_seqovl_off(const Position &seqovl, c
     return ret;
 }
 
-void Disorder::seqovl(std::vector<Packet> &packets, ModifyContext& ctx)
+void Disorder::seqovl(std::vector<Packet> &packets, ModifyContext &ctx)
 {
     const auto seqovl_opt = calculate_seqovl_off(args_.seqovl.value(), ctx.markers);
     if (!seqovl_opt.has_value()) {
@@ -53,11 +53,9 @@ void Disorder::seqovl(std::vector<Packet> &packets, ModifyContext& ctx)
     }
     const auto seqovl_num = seqovl_opt.value();
 
-    auto iter = std::ranges::find_if(packets, [](const Packet &packet) {
-        return !packet.is_fake_blob;
-    });
+    auto iter = std::ranges::find_if(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
     if (iter == packets.end()) { return; }
-    ++iter; // second orig segment
+    ++iter;// second orig segment
 
     if (static_cast<std::size_t>(seqovl_num) >= packets.front().payload().size()) {
         SPDLOG_WARN("Seqovl is too big");
@@ -85,10 +83,11 @@ void Disorder::seqovl(std::vector<Packet> &packets, ModifyContext& ctx)
         std::next(new_payload.data(), static_cast<std::ptrdiff_t>(seqovl_num)), packet_pl.data(), packet_pl.size());
 
     auto *tcp = static_cast<tcphdr *>(packet.transport_hdr());
-    auto *iph = packet.network_hdr();
 
-    const auto mss =
-        static_cast<std::size_t>(ctx.conn.get().get_mss()) - (iph->ihl * 4 - sizeof(iphdr)) - (tcp->doff * 4 - sizeof(tcphdr));
+    const auto ip_base_size = packet.network.proto == ETH_P_IP ? sizeof(iphdr) : sizeof(ip6_hdr);
+    const auto ip_opts_size = static_cast<std::size_t>(packet.transport.offset) - ip_base_size;
+    const auto tcp_opts_size = tcp->doff * 4 - sizeof(*tcp);
+    const auto mss = static_cast<std::size_t>(ctx.conn.get().get_mss()) - ip_opts_size - tcp_opts_size;
 
     auto start_seq = ntohl(tcp->seq) - static_cast<std::uint32_t>(seqovl_num);
     if (new_payload.size() > mss) {
@@ -115,9 +114,8 @@ void Disorder::seqovl(std::vector<Packet> &packets, ModifyContext& ctx)
 }
 void Disorder::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
 {
-    auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-        return packet.is_fake_blob;
-    });
+    auto filtered_packets =
+        std::ranges::views::filter(packets, [](const Packet &packet) { return packet.is_fake_blob; });
 
     if (args_.seq_offset.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -135,13 +133,9 @@ void Disorder::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.ipv4_ttl.has_value()) {
-        fooling::ipv4_ttl(filtered_packets, args_.ipv4_ttl.value());
-    }
+    if (args_.ip_ttl.has_value()) { fooling::ip_ttl(filtered_packets, args_.ip_ttl.value()); }
 
-    if (args_.badcksum) {
-        fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto());
-    }
+    if (args_.badcksum) { fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto()); }
 
     if (args_.tcp_md5) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -153,16 +147,14 @@ void Disorder::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
 }
 void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
 {
-    auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-        return !packet.is_fake_blob;
-    });
+    auto filtered_packets =
+        std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
     if (!args_.splits.empty()) {
         SPDLOG_INFO("DOING SPLIT");
         for (const auto &split_pos : args_.splits) {
-            auto split_view = std::ranges::views::filter(packets, [](const Packet &packet) {
-                return !packet.is_fake_blob;
-            });
+            auto split_view =
+                std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
             auto res = split::split(split_view, split_pos, ctx.markers, ctx.conn.get().payload_proto());
             if (!res) {
@@ -188,9 +180,7 @@ void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.ipv4_ttl.has_value()) {
-        fooling::ipv4_ttl(filtered_packets, args_.ipv4_ttl.value());
-    }
+    if (args_.ip_ttl.has_value()) { fooling::ip_ttl(filtered_packets, args_.ip_ttl.value()); }
 
     if (args_.seqovl.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -212,9 +202,7 @@ void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.badcksum) {
-        fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto());
-    }
+    if (args_.badcksum) { fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto()); }
 
     if (args_.tcp_md5) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -225,7 +213,7 @@ void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
     }
 }
 
-void Disorder::modify(std::vector<Packet> &packets, ModifyContext& ctx)
+void Disorder::modify(std::vector<Packet> &packets, ModifyContext &ctx)
 {
     if (args_.fake_blob.has_value()) {
         const auto front_view = parse_packet_view(packets.front());
@@ -245,8 +233,9 @@ void Disorder::modify(std::vector<Packet> &packets, ModifyContext& ctx)
 
         process_fake(blob_packets, ctx);
 
-        packets.insert(
-            packets.begin(), std::make_move_iterator(blob_packets.begin()), std::make_move_iterator(blob_packets.end()));
+        packets.insert(packets.begin(),
+            std::make_move_iterator(blob_packets.begin()),
+            std::make_move_iterator(blob_packets.end()));
     } else {
         process_orig(packets, ctx);
     }
@@ -313,11 +302,11 @@ void Disorder::parse_config(const toml::table *table)
         args_.ts_offset.emplace(ts_node->as_integer()->get());
     }
 
-    const auto *ipv4_ttl_node = table->get("ipv4_ttl");
-    if (ipv4_ttl_node != nullptr) {
-        if (!ipv4_ttl_node->is_number()) { throw std::runtime_error("ipv4_ttl must be a number"); }
+    const auto *ip_ttl_node = table->get("ip_ttl");
+    if (ip_ttl_node != nullptr) {
+        if (!ip_ttl_node->is_number()) { throw std::runtime_error("ip_ttl must be a number"); }
 
-        args_.ipv4_ttl.emplace(ipv4_ttl_node->as_integer()->get());
+        args_.ip_ttl.emplace(ip_ttl_node->as_integer()->get());
     }
 
     const auto *l7_proto_node = table->get("l7_payload");
@@ -348,20 +337,16 @@ void Disorder::parse_config(const toml::table *table)
         args_.seqovl_pat.emplace(std::move(buf));
     }
 
-    const auto* tcp_md5_node = table->get("tcp_md5");
+    const auto *tcp_md5_node = table->get("tcp_md5");
     if (tcp_md5_node != nullptr) {
-        if (!tcp_md5_node->is_boolean()) {
-            throw std::runtime_error("tcp_md5 must be a boolean");
-        }
+        if (!tcp_md5_node->is_boolean()) { throw std::runtime_error("tcp_md5 must be a boolean"); }
 
         args_.tcp_md5 = tcp_md5_node->as_boolean()->get();
     }
 
-    const auto* repeats_node = table->get("repeats");
+    const auto *repeats_node = table->get("repeats");
     if (repeats_node != nullptr) {
-        if (!repeats_node->is_number()) {
-            throw std::runtime_error("'repeats' must be a number");
-        }
+        if (!repeats_node->is_number()) { throw std::runtime_error("'repeats' must be a number"); }
 
         args_.repeats.emplace(repeats_node->as_integer()->get());
     }

@@ -16,10 +16,16 @@ namespace fooling {
 bool timestamp_val_offset(Packet &packet, const int offset);
 
 template<std::ranges::range Range>
-void ipv4_ttl(Range& packets, const std::uint8_t ttl)
+void ip_ttl(Range& packets, const std::uint8_t ttl)
 {
     for (auto& packet : packets) {
-        packet.network_hdr()->ttl = ttl;
+        if (packet.network.proto == ETH_P_IP) {
+            auto* iph = static_cast<iphdr*>(packet.network_hdr());
+            iph->ttl = ttl;
+        } else {
+            auto* iph = static_cast<ip6_hdr*>(packet.network_hdr());
+            iph->ip6_hlim = ttl;
+        }
     }
 }
 
@@ -105,7 +111,7 @@ template<std::ranges::range Range>
 void tcp_md5(Range& packets)
 {
     for (auto& packet : packets) {
-        const auto tcp_opts_start = packet.transport_offset + sizeof(tcphdr);
+        const auto tcp_opts_start = packet.transport.offset + sizeof(tcphdr);
         const auto tcp_opts_end = packet.payload_offset;
         const auto tcp_opts_size = tcp_opts_end - tcp_opts_start;
         std::span<const char> tcp_opts{std::next(packet.packet.data(), tcp_opts_start), tcp_opts_size};
@@ -134,7 +140,12 @@ void tcp_md5(Range& packets)
 
         // Update all the fields
         packet.payload_offset += extend_n;
-        packet.network_hdr()->tot_len = htons(ntohs(packet.network_hdr()->tot_len) + extend_n);
+
+        if (packet.network.proto == ETH_P_IP) {
+            auto* iph = static_cast<iphdr*>(packet.network_hdr());
+            iph->tot_len = htons(ntohs(iph->tot_len) + extend_n);
+        }
+
         auto* tcp = static_cast<tcphdr*>(packet.transport_hdr());
         tcp->doff += extend_n / 4;
         calc_packet_checksum(packet);

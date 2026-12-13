@@ -76,7 +76,7 @@ void Connection::track(const PacketView &packet)
 
 void Connection::track_transport(const PacketView &packet)
 {
-    switch (packet.network_hdr->protocol) {
+    switch (packet.transport.proto) {
     case IPPROTO_TCP: {
         track_tcp(packet);
         break;
@@ -131,7 +131,7 @@ static std::optional<int> parse_mss_opt(std::span<const char> tcpb)
 
 void Connection::track_tcp(const PacketView &packet)
 {
-    const tcphdr *tcph = std::get<0>(packet.transport_hdr);
+    const tcphdr *tcph = std::get<0>(packet.transport.hdr);
     Tcp &tcp_state = std::get<1>(l4_state_);
     tcp_state.cur_seq = ntohl(tcph->seq);
 
@@ -142,9 +142,7 @@ void Connection::track_tcp(const PacketView &packet)
     // If we see a SYN + ACK => connection ESTAB (really likely)
 
     if (tcph->syn) {
-        const auto *iph = packet.network_hdr;
-
-        auto tcpb = packet.packet.subspan(iph->ihl * 4);
+        auto tcpb = packet.packet.subspan(packet.transport.offset);
         tcpb = tcpb.subspan(0, std::min<std::size_t>(tcpb.size(), tcph->doff * 4));
 
         const auto mss_opt = parse_mss_opt(tcpb);
@@ -205,25 +203,18 @@ int ConnTracker::timeout_for_tcp_state(const Connection::Tcp::TcpState state)
     }
 }
 
-std::unordered_map<std::tuple<unsigned, unsigned short, unsigned, unsigned short, int>, Connection>::iterator
-    ConnTracker::get_conn(const std::uint32_t saddr,
-        const std::uint16_t source,
-        const std::uint32_t daddr,
-        const std::uint16_t dest,
-        const int proto)
+Connection* ConnTracker::get_conn(const FlowKey& key)
 {
-    const std::tuple conn_tuple{ saddr, source, daddr, dest, proto };
-
-    auto conn_iter = conns_.find(conn_tuple);
+    auto conn_iter = conns_.find(key);
     if (conn_iter == conns_.end()) {
-        auto [iter, inserted] = conns_.emplace(conn_tuple, Connection{});
+        auto [iter, inserted] = conns_.emplace(key, Connection{});
         assert(inserted);
         conn_iter = iter;
-        conn_iter->second.set_l4_proto(static_cast<std::uint8_t>(proto));
-        conn_iter->second.set_source_addr(saddr);
+        conn_iter->second.set_l4_proto(static_cast<std::uint8_t>(key.ts_proto));
+        conn_iter->second.set_source_addr(key.src);
     }
 
-    return conn_iter;
+    return &conn_iter->second;
 }
 
 void ConnTracker::clear_dead_connections(mnl_socket *sock, const std::uint32_t queue_num)
