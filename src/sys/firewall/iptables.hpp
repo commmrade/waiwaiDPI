@@ -7,19 +7,20 @@
 #include <cstdint>
 #include <memory>
 #include <stdio.h>
+#include "sys/firewall/firewall.hpp"
 #include <string_view>
 
-class IpTables
+class IpTables final : public FirewallIface
 {
     std::string family_;
 
 public:
     explicit IpTables(const std::string_view family);
-    ~IpTables();
-    void flush();
+    ~IpTables() override;
+    void flush() override;
 
-    void add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num);
-    void add_mark(const int mark);
+    void add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num) override;
+    void add_mark(const int mark) override;
 };
 
 namespace detail {

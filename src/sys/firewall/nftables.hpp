@@ -9,22 +9,22 @@
 #include <vector>
 
 class nftnl_rule;
-class NfTables
+class NfTables final : public FirewallIface
 {
     std::vector<char> buf_;
     std::uint16_t family_;
 
+    void init();
     void send_rule(nftnl_rule* rule);
     void send(const void* req, const std::size_t size);
 public:
     explicit NfTables(const std::string_view family);
-    ~NfTables();
+    ~NfTables() override;
 
-    void add_mark(const int mark);
-    void add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num);
+    void add_mark(const int mark) override;
+    void add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num) override;
 
-    void flush();
-    void init();
+    void flush() override;
 };
 
 #endif// WAIWAIDPI_NFTABLES_HPP

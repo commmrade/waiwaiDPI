@@ -223,12 +223,14 @@ int main(int argc, char *argv[])
     std::string cfg_path;
     std::uint32_t queue_number = 1489;
     std::string family;
+    std::string firewall_type;
     if (!(cmdl("config") >> cfg_path)) {
         throw std::runtime_error("No config path");
         return -1;
     }
     cmdl("queue-number") >> queue_number;
     cmdl("family", "inet") >> family;
+    cmdl("fw-type", "nftables") >> firewall_type;
 
     if (!std::filesystem::exists(cfg_path)) {
         throw std::runtime_error(std::format("Such file '{}' does not exist", cfg_path));
@@ -237,13 +239,13 @@ int main(int argc, char *argv[])
         throw std::runtime_error("Such queue number cannot be used!");
     }
 
-    NfTables fw{family};
+    auto fwall = FirewallIface::make_firewall(firewall_type, family);
 
     int mark = 0x14;
-    fw.add_mark(mark);
+    fwall->add_mark(mark);
 
     ConnTracker tracker{};
-    auto profiles = build_profiles(cfg_path, tracker, fw, queue_number, family);
+    auto profiles = build_profiles(cfg_path, tracker, *fwall, queue_number, family);
 
     ret = 0;
 
@@ -307,8 +309,6 @@ int main(int argc, char *argv[])
 
     Context ctx{};
     ctx.sock = socket;
-    // ctx.classifier = &cfier;
-    // ctx.modifier = &modifier;
     ctx.profiles = &profiles;
     ctx.tracker = &tracker;
     ctx.raw_sock = raw_sock;
