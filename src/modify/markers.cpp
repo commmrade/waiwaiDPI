@@ -7,11 +7,11 @@
 #include "util/safespan.hpp"
 #include <cassert>
 
-std::expected<Markers, std::string> find_markers_http(std::span<const char> payload)
+std::expected<Markers, std::string> find_markers_http(std::span<const std::uint8_t> payload)
 {
     Markers ret;
 
-    const std::string_view payload_str{ payload };
+    const std::string_view payload_str{ reinterpret_cast<const char*>(payload.data()), payload.size() };
 
     constexpr std::string_view HOST_HEADER_NAME = "Host:";
     const auto host_subrange = std::ranges::search(payload_str, HOST_HEADER_NAME, [](const auto ch1, const auto ch2) {
@@ -22,8 +22,8 @@ std::expected<Markers, std::string> find_markers_http(std::span<const char> payl
     const auto host_end = payload_str.find("\r\n", static_cast<std::size_t>(host_pos));
     if (host_end == std::string::npos) { return std::unexpected{ "Kinda malformed http request" }; }
 
-    std::string_view const host{ payload_str.data() + host_pos + HOST_HEADER_NAME.size() + 1,
-        payload_str.data() + host_end };
+    std::string_view const host{ std::next(payload_str.begin(),  static_cast<std::ptrdiff_t>(static_cast<std::size_t>(host_pos) + HOST_HEADER_NAME.size() + 1)),
+        std::next(payload_str.begin(), static_cast<std::ptrdiff_t>(host_end)) };
     ret.hoststart.emplace(std::distance(payload_str.data(), host.data()));
     ret.hostend.emplace(ret.hoststart.value() + host.size());
     ret.hostmid.emplace(ret.hoststart.value() + host.size() / 2);
@@ -31,7 +31,7 @@ std::expected<Markers, std::string> find_markers_http(std::span<const char> payl
     return { ret };
 }
 
-std::expected<Markers, std::string> find_markers_tls(std::span<const char> payload)
+std::expected<Markers, std::string> find_markers_tls(std::span<const std::uint8_t> payload)
 {
     Markers ret;
     // it is guaranteed to be a tls handshake (because of the classifier), nothing else is guaranteed besides that
@@ -131,7 +131,7 @@ std::expected<Markers, std::string> find_markers_tls(std::span<const char> paylo
     return std::unexpected{ "Did not find any markers" };
 }
 
-std::expected<Markers, std::string> find_markers(std::span<const char> payload, const L7Proto payload_proto)
+std::expected<Markers, std::string> find_markers(std::span<const std::uint8_t> payload, const L7Proto payload_proto)
 {
     if (payload_proto == L7Proto::TLS || payload_proto == L7Proto::QUIC) {
         return find_markers_tls(payload);

@@ -20,8 +20,8 @@
 
 struct PacketView
 {
-    std::span<const char> packet;
-    std::span<const char> payload;
+    std::span<const std::uint8_t> packet;
+    std::span<const std::uint8_t> payload;
 
     struct
     {
@@ -56,7 +56,7 @@ struct PacketAction
 
 struct Packet
 {
-    std::vector<char> packet;
+    std::vector<std::uint8_t> packet;
 
     struct
     {
@@ -94,21 +94,21 @@ struct Packet
         return static_cast<const void*>(std::next(packet.data(), transport.offset));
     }
 
-    std::span<char> payload()
+    std::span<std::uint8_t> payload()
     {
-        std::span<char> const packet_span{packet};
+        std::span<std::uint8_t> const packet_span{packet};
         return packet_span.subspan(static_cast<std::size_t>(payload_offset));
     }
-    [[nodiscard]] std::span<const char> payload() const
+    [[nodiscard]] std::span<const std::uint8_t> payload() const
     {
-        std::span<const char> const packet_span{packet};
+        std::span<const std::uint8_t> const packet_span{packet};
         return packet_span.subspan(static_cast<std::size_t>(payload_offset));
     }
 };
 
-[[nodiscard]] PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto);
+[[nodiscard]] PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::uint16_t network_proto);
 [[nodiscard]] PacketView parse_packet_view(const Packet &packet);
 [[nodiscard]] Packet create_packet(const PacketView& view);
-[[nodiscard]] Packet create_packet_from(const PacketView& pkt, std::span<const char> new_payload);
+[[nodiscard]] Packet create_packet_from(const PacketView& pkt, std::span<const std::uint8_t> new_payload);
 
 #endif// WAIWAIDPI_PACKET_HPP

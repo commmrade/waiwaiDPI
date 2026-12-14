@@ -82,7 +82,7 @@ struct TcpMd5Opt
 };
 #pragma pack(pop)
 
-static std::size_t count_eols(std::span<const char> opts)
+static std::size_t count_eols(std::span<const std::uint8_t> opts)
 {
     std::size_t ret = 0;
     while (!opts.empty()) {
@@ -114,7 +114,7 @@ void tcp_md5(Range& packets)
         const auto tcp_opts_start = packet.transport.offset + sizeof(tcphdr);
         const auto tcp_opts_end = packet.payload_offset;
         const auto tcp_opts_size = tcp_opts_end - tcp_opts_start;
-        std::span<const char> tcp_opts{std::next(packet.packet.data(), tcp_opts_start), tcp_opts_size};
+        std::span<const std::uint8_t> tcp_opts{std::next(packet.packet.data(), tcp_opts_start), tcp_opts_size};
 
         // Check how many EOL options
         const auto eol_count = count_eols(tcp_opts);

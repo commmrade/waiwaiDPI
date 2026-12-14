@@ -14,7 +14,7 @@ class Splitter : public IModifier
     struct
     {
         std::vector<Position> splits;
-        std::optional<std::vector<char>> fake_blob;
+        std::optional<std::vector<std::uint8_t>> fake_blob;
         bool badcksum{ false };
         std::optional<int> seq_offset;
         std::optional<int> ts_offset;
@@ -22,7 +22,7 @@ class Splitter : public IModifier
         std::optional<std::uint8_t> ip_ttl;
         std::optional<L7Proto> l7_payload;
         std::optional<int> seqovl;
-        std::optional<std::vector<char>> seqovl_pat;
+        std::optional<std::vector<std::uint8_t>> seqovl_pat;
         std::optional<int> repeats;
     } args_;
 

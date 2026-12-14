@@ -30,7 +30,7 @@ std::expected<ClassifyResult, std::string> QuicClassifier::classify_tls(const st
     return { ClassifyResult::DONE };
 }
 
-std::expected<ClassifyResult, std::string> QuicClassifier::classify(const std::vector<char> &full_payload)
+std::expected<ClassifyResult, std::string> QuicClassifier::classify(const std::vector<std::uint8_t> &full_payload)
 {
     std::map<std::uint64_t, std::vector<std::uint8_t>> tls; // crypto offset -> data
 

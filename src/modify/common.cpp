@@ -7,10 +7,10 @@
 #include <cassert>
 
 std::vector<Packet>
-    segmentize(std::span<const char> full_payload, unsigned long mss, const Packet &orig_packet, unsigned start_seq)
+    segmentize(std::span<const std::uint8_t> full_payload, unsigned long mss, const Packet &orig_packet, unsigned start_seq)
 {
     auto packet_view = parse_packet_view(orig_packet);
-    std::span<const char> payload{ full_payload };
+    std::span<const std::uint8_t> payload{ full_payload };
 
     std::vector<Packet> splitted;
     splitted.reserve((full_payload.size() / mss) + 1);

@@ -25,6 +25,6 @@ struct Position
 };
 
 Position parse_position(const std::string_view split);
-std::vector<char> parse_blob(const std::string_view &str);
+std::vector<std::uint8_t> parse_blob(const std::string_view &str);
 
 #endif// WAIWAIDPI_SPLIT_H

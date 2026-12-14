@@ -56,7 +56,7 @@ void split_and_insert_packets_tcp(std::ranges::iterator_t<Range> iter,
     auto &pkt = *iter;
     const auto pkt_view = parse_packet_view(pkt);
     const auto pkt_payload = pkt.payload();
-    const std::span<const char> part2{
+    const std::span<const std::uint8_t> part2{
         std::next(pkt_payload.begin(), static_cast<std::ptrdiff_t>(split_pos_relative_to_packet)), pkt_payload.end(),
     };
 

@@ -15,7 +15,7 @@
 
 struct ModifyContext
 {
-    std::vector<char> full_payload;
+    std::vector<std::uint8_t> full_payload;
     Markers markers;
     std::reference_wrapper<const Connection> conn;
 };
@@ -39,7 +39,7 @@ class Modifier
     std::optional<std::unordered_set<std::string>> hosts_;
     // std::optional<std::unordered_set<std::uint32_t>> ips_;
 
-    bool filter(const std::vector<Packet> &packets, std::span<const char> full_payload, const Markers &markers);
+    bool filter(const std::vector<Packet> &packets, std::span<const std::uint8_t> full_payload, const Markers &markers);
 
 public:
     void modify(std::vector<Packet> &vec, const Connection &conn);

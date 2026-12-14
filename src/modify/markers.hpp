@@ -27,8 +27,8 @@ struct Markers
     static constexpr std::string_view SNIEXT_STR = "sniext";
 };
 
-std::expected<Markers, std::string> find_markers_tls(std::span<const char> payload);
-std::expected<Markers, std::string> find_markers_http(std::span<const char> payload);
-std::expected<Markers, std::string> find_markers(std::span<const char> payload, const L7Proto payload_proto);
+std::expected<Markers, std::string> find_markers_tls(std::span<const std::uint8_t> payload);
+std::expected<Markers, std::string> find_markers_http(std::span<const std::uint8_t> payload);
+std::expected<Markers, std::string> find_markers(std::span<const std::uint8_t> payload, const L7Proto payload_proto);
 
 #endif// WAIWAIDPI_MARKERS_HPP

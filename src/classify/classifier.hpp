@@ -28,7 +28,7 @@ class PayloadClassifier// NOLINT
 {
 public:
     virtual ~PayloadClassifier() = default;
-    virtual std::expected<ClassifyResult, std::string> classify(const std::vector<char> &full_payload) = 0;
+    virtual std::expected<ClassifyResult, std::string> classify(const std::vector<std::uint8_t> &full_payload) = 0;
 
     virtual void parse_config([[maybe_unused]] const toml::table *table) {}
     [[nodiscard]] virtual constexpr L7Proto protocol() const = 0;

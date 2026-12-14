@@ -10,7 +10,7 @@
 #include <spdlog/spdlog.h>
 #include <vector>
 
-bool Modifier::filter(const std::vector<Packet> &packets, std::span<const char> full_payload, const Markers &markers)
+bool Modifier::filter(const std::vector<Packet> &packets, std::span<const std::uint8_t> full_payload, const Markers &markers)
 {
     // if (ips_.has_value()) {
         // if (!std::ranges::contains(ips_.value(), packets.front().network_hdr()->saddr)) { return false; }
@@ -18,8 +18,9 @@ bool Modifier::filter(const std::vector<Packet> &packets, std::span<const char> 
     if (hosts_.has_value()) {
         if (!markers.hoststart.has_value() || !markers.hostend.has_value()) { return true; }
 
-        const std::string_view host{ full_payload.begin() + static_cast<std::ptrdiff_t>(markers.hoststart.value()),
-            full_payload.begin() + static_cast<std::ptrdiff_t>(markers.hostend.value()) };
+        const auto host_len = static_cast<std::size_t>(markers.hostend.value() - markers.hoststart.value());
+        const std::string_view host{reinterpret_cast<const char*>(full_payload.data()), host_len};
+
         if (!std::ranges::contains(hosts_.value(), host)) { return false; }
     }
 
@@ -28,7 +29,6 @@ bool Modifier::filter(const std::vector<Packet> &packets, std::span<const char> 
 
 void Modifier::modify(std::vector<Packet> &vec, const Connection &conn)
 {
-    SPDLOG_INFO("I hagve {} modifiers", modifiers_.size());
     auto filtered_packets = std::ranges::views::filter(vec, [](const Packet &packet) {
         return !packet.is_fake_blob;
     });

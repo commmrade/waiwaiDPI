@@ -111,7 +111,7 @@ Packet create_packet(const PacketView &view)
     return pkt;
 }
 
-Packet create_packet_from(const PacketView &pkt, std::span<const char> new_payload)
+Packet create_packet_from(const PacketView &pkt, std::span<const std::uint8_t> new_payload)
 {
     Packet res = create_packet(pkt);
     res.packet.resize(static_cast<std::size_t>(res.payload_offset) + new_payload.size());
@@ -129,7 +129,7 @@ static bool check_transport(const std::uint8_t proto)
     return proto == IPPROTO_TCP || proto == IPPROTO_UDP;
 }
 
-static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const char> packet)
+static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const std::uint8_t> packet)
 {
     if (packet.size() < sizeof(ip6_hdr)) {
         throw std::runtime_error{"Failed to parse IPv6"};
@@ -165,7 +165,7 @@ static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const char> 
     return {static_cast<std::size_t>(std::distance(initial.data(), packet.data())), transport_proto};
 }
 
-PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t network_proto)
+PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::uint16_t network_proto)
 {
     PacketView pkt;
     pkt.packet = packet;
@@ -206,7 +206,7 @@ PacketView parse_packet_view(std::span<const char> packet, const std::uint16_t n
     }
 
     const auto headers_len = static_cast<std::size_t>(pkt.transport.offset) + pkt.transport_hdr_len();
-    pkt.payload = std::span<const char>{ std::next(packet.data(), static_cast<std::ptrdiff_t>(headers_len)),
+    pkt.payload = std::span<const std::uint8_t>{ std::next(packet.data(), static_cast<std::ptrdiff_t>(headers_len)),
         packet.size() - headers_len };
 
     return pkt;

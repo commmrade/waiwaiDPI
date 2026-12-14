@@ -89,7 +89,7 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
 
     assert(attrs[NFQA_PAYLOAD]);
     const std::size_t packet_len = mnl_attr_get_payload_len(attrs[NFQA_PAYLOAD]);
-    std::span<const char> const packet_buf{ static_cast<char *>(mnl_attr_get_payload(attrs[NFQA_PAYLOAD])),
+    std::span<const std::uint8_t> const packet_buf{ static_cast<std::uint8_t *>(mnl_attr_get_payload(attrs[NFQA_PAYLOAD])),
         packet_len };
 
     auto packet = parse_packet_view(packet_buf, ntohs(pkt_hdr->hw_protocol));

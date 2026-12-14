@@ -66,10 +66,10 @@ void Disorder::seqovl(std::vector<Packet> &packets, ModifyContext &ctx)
     const auto packet_view = parse_packet_view(packet);
     const auto packet_pl = packet.payload();
 
-    std::vector<char> new_payload(packet.payload().size() + seqovl_num, 0);
+    std::vector<std::uint8_t> new_payload(packet.payload().size() + seqovl_num, 0);
 
     if (args_.seqovl_pat.has_value()) {
-        std::span<char> whole{ new_payload.data(), seqovl_num };// NOLINT
+        std::span<std::uint8_t> whole{ new_payload.data(), seqovl_num };// NOLINT
 
         while (!whole.empty()) {
             const auto chunk_size = std::min(args_.seqovl_pat.value().size(), whole.size());

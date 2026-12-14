@@ -57,10 +57,10 @@ std::uint16_t calc_transport_checksum(const PacketView& pkt)
     sum += pkt.transport.proto;
 
     // Transport header, skipping the checksum field itself (treated as zero)
-    const auto* th = reinterpret_cast<const unsigned char*>(pkt.packet.data()) + pkt.transport.offset;
+    const auto* th = std::next(pkt.packet.data(), pkt.transport.offset);
     const std::size_t csum_off = (pkt.transport.proto == IPPROTO_TCP) ? 16 : 6; // UDP: 6
     add_bytes(th, csum_off);
-    add_bytes(th + csum_off + 2, hdr_len - csum_off - 2);
+    add_bytes(std::next(th, static_cast<std::ptrdiff_t>(csum_off + 2)), hdr_len - csum_off - 2);
 
     // Payload (the only part that can be odd-length, so it must be summed last)
     add_bytes(pkt.payload.data(), pkt.payload.size());

@@ -11,7 +11,7 @@ class QuicClassifier : public PayloadClassifier
 {
     std::expected<ClassifyResult, std::string> classify_tls(const std::vector<std::uint8_t>& payload);
 public:
-    std::expected<ClassifyResult, std::string> classify(const std::vector<char> &full_payload) override;
+    std::expected<ClassifyResult, std::string> classify(const std::vector<std::uint8_t> &full_payload) override;
 
     void parse_config([[maybe_unused]] const toml::table *table) override;
     [[nodiscard]] constexpr L7Proto protocol() const override

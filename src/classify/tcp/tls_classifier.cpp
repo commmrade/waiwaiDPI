@@ -7,7 +7,7 @@
 #include <cstring>
 #include <print>
 
-std::expected<ClassifyResult, std::string> TlsHandshakeClassifier::classify(const std::vector<char> &payload)
+std::expected<ClassifyResult, std::string> TlsHandshakeClassifier::classify(const std::vector<std::uint8_t> &payload)
 {
     constexpr auto TLS_HDR_LEN = 5;
     if (payload.size() < TLS_HDR_LEN) {

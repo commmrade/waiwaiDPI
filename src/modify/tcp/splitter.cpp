@@ -127,10 +127,10 @@ void Splitter::seqovl(std::vector<Packet> &packets, const Connection &conn)
     const auto packet_view = parse_packet_view(packet);
     const auto packet_pl = packet.payload();
 
-    std::vector<char> new_payload(packet.payload().size() + static_cast<std::size_t>(args_.seqovl.value()), 0);
+    std::vector<std::uint8_t> new_payload(packet.payload().size() + static_cast<std::size_t>(args_.seqovl.value()), 0);
 
     if (args_.seqovl_pat.has_value()) {
-        std::span<char> full_payload{ new_payload.data(), static_cast<std::size_t>(args_.seqovl.value()) };
+        std::span<std::uint8_t> full_payload{ new_payload.data(), static_cast<std::size_t>(args_.seqovl.value()) };
 
         while (!full_payload.empty()) {
             const auto chunk_size = std::min(args_.seqovl_pat.value().size(), full_payload.size());

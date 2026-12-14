@@ -11,7 +11,7 @@ class Connection;
 class TlsHandshakeClassifier final : public PayloadClassifier
 {
 public:
-    std::expected<ClassifyResult, std::string> classify(const std::vector<char> &payload) override;
+    std::expected<ClassifyResult, std::string> classify(const std::vector<std::uint8_t> &payload) override;
     [[nodiscard]] constexpr L7Proto protocol() const override { return L7Proto::TLS; }
 
     // For profile building

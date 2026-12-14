@@ -48,16 +48,16 @@ Position parse_position(const std::string_view split)
 
     return ret;
 }
-std::vector<char> parse_blob(const std::string_view &str)
+std::vector<std::uint8_t> parse_blob(const std::string_view &str)
 {
     if (str.starts_with("0x")) {
         std::string hex{ str.substr(2) };
         if (hex.size() % 2 != 0) { hex.insert(hex.begin(), '0'); }
 
-        std::vector<char> bytes;
+        std::vector<std::uint8_t> bytes;
         for (unsigned int i = 0; i < hex.length(); i += 2) {
             const std::string byteString = hex.substr(i, 2);
-            char byte = static_cast<char>(strtol(byteString.c_str(), nullptr, 16));
+            const auto byte = static_cast<std::uint8_t>(strtol(byteString.c_str(), nullptr, 16));
             bytes.push_back(byte);
         }
 
@@ -75,7 +75,7 @@ std::vector<char> parse_blob(const std::string_view &str)
         if (size < 0) { throw std::runtime_error(std::strerror(errno)); }
         ret = std::fseek(file, 0U, SEEK_SET);
         if (ret < 0) { throw std::runtime_error(std::strerror(errno)); }
-        std::vector<char> buf(static_cast<std::size_t>(size), 0);
+        std::vector<std::uint8_t> buf(static_cast<std::size_t>(size), 0);
         const auto rd = std::fread(buf.data(), 1U, static_cast<std::size_t>(size), file);
         if (rd < 0) { throw std::runtime_error(std::strerror(errno)); }
         ret = std::fclose(file);

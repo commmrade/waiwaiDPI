@@ -15,13 +15,13 @@
 
 
 std::vector<Packet>
-    segmentize(std::span<const char> full_payload, unsigned long mss, const Packet &orig_packet, unsigned start_seq);
+    segmentize(std::span<const std::uint8_t> full_payload, unsigned long mss, const Packet &orig_packet, unsigned start_seq);
 
 
 template<std::ranges::range Range>
-std::vector<char> concat_sorted(Range& packets)
+std::vector<std::uint8_t> concat_sorted(Range& packets)
 {
-    std::vector<char> full_payload;
+    std::vector<std::uint8_t> full_payload;
 
     std::size_t payload_size = 0;
     for (const auto& pkt : packets) {
@@ -39,7 +39,7 @@ std::vector<char> concat_sorted(Range& packets)
 }
 
 template<std::ranges::range Range>
-std::vector<char> concat_quic(Range& packets)
+std::vector<std::uint8_t> concat_quic(Range& packets)
 {
     const auto full_payload = concat_sorted(packets);
     std::span<const std::uint8_t> quic_packets{ reinterpret_cast<const std::uint8_t *>(full_payload.data()),
@@ -60,12 +60,12 @@ std::vector<char> concat_quic(Range& packets)
     }
 
     const auto client_hello = quic_reassemble(tls);
-    std::vector<char> ret(client_hello.begin(), client_hello.end());
+    std::vector<std::uint8_t> ret(client_hello.begin(), client_hello.end());
     return ret;
 }
 
 template<std::ranges::range Range>
-std::vector<char> concat_tcp(Range& packets)
+std::vector<std::uint8_t> concat_tcp(Range& packets)
 {
     bool is_empty = false;
     if constexpr (requires { packets.empty(); }) {
@@ -80,7 +80,7 @@ std::vector<char> concat_tcp(Range& packets)
     struct Segment
     {
         std::uint32_t seq{};
-        std::span<const char> data;
+        std::span<const std::uint8_t> data;
     };
 
     std::vector<Segment> segs;
@@ -102,7 +102,7 @@ std::vector<char> concat_tcp(Range& packets)
 
     std::ranges::stable_sort(segs, {}, [base](const Segment &seg) { return seg.seq - base; });
 
-    std::vector<char> full_payload;
+    std::vector<std::uint8_t> full_payload;
     full_payload.reserve(payload_size);
 
     for (const auto &seg : segs) {
@@ -120,7 +120,7 @@ std::vector<char> concat_tcp(Range& packets)
 }
 
 template<std::ranges::range Range>
-std::vector<char> concat(Range& packets, const L7Proto payload_proto)
+std::vector<std::uint8_t> concat(Range& packets, const L7Proto payload_proto)
 {
     if (packets.front().transport.proto == IPPROTO_TCP) {
         return concat_tcp(packets);

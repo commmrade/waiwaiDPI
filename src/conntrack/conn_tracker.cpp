@@ -91,7 +91,7 @@ void Connection::track_transport(const PacketView &packet)
     }
 }
 
-static std::optional<int> parse_mss_opt(std::span<const char> tcpb)
+static std::optional<int> parse_mss_opt(std::span<const std::uint8_t> tcpb)
 {
     if (tcpb.size() <= sizeof(tcphdr)) {
         return false;// no TCP options

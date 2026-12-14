@@ -17,7 +17,7 @@ class Disorder : public IModifier
         std::vector<Position> splits;
         std::optional<std::unordered_set<std::string>> allowed_hosts;// if std::nullopt, then let everything through
         std::optional<std::unordered_set<std::uint32_t>> allowed_ips;// if nullopt, then let everything through
-        std::optional<std::vector<char>> fake_blob;
+        std::optional<std::vector<std::uint8_t>> fake_blob;
         bool badcksum{ false };
         std::optional<int> seq_offset;
         std::optional<int> ts_offset;
@@ -25,7 +25,7 @@ class Disorder : public IModifier
         std::optional<std::uint8_t> ip_ttl;
         std::optional<L7Proto> l7_payload;
         std::optional<Position> seqovl;
-        std::optional<std::vector<char>> seqovl_pat;
+        std::optional<std::vector<std::uint8_t>> seqovl_pat;
         std::optional<int> repeats;
     } args_;
 
