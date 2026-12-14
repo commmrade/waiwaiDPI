@@ -89,7 +89,7 @@ static constexpr unsigned char quic_bytes_1[] = {
     0xa7, 0x20, 0xee, 0x12, 0x87, 0xa4, 0xe0, 0xe6, 0x79, 0x41, 0xa0, 0xc5, 0x12, 0xd5, 0x8, 0xdb,
     0xc3, 0x78, 0x16, 0x73, 0x12, 0x44, 0x1, 0x8d, 0xd, 0xde, 0x61, 0xaa
 };
-static std::span<const char> quic_packet_1{reinterpret_cast<const char*>(quic_bytes_1), sizeof(quic_bytes_1)};
+static std::span<const std::uint8_t> quic_packet_1{reinterpret_cast<const std::uint8_t*>(quic_bytes_1), sizeof(quic_bytes_1)};
 
 static constexpr unsigned char quic_bytes_2[] = {
     0x45, 0x0, 0x4, 0xcc, 0xf8, 0xe8, 0x40, 0x0, 0x40, 0x11, 0x55, 0xe7, 0xc0, 0xa8, 0x1, 0xa9,
@@ -170,7 +170,7 @@ static constexpr unsigned char quic_bytes_2[] = {
     0x12, 0x46, 0x36, 0x2c, 0x6f, 0x78, 0x35, 0x95, 0x2e, 0x7c, 0xad, 0x93, 0x1f, 0xc2, 0xfc, 0xc0,
     0xb4, 0x85, 0x95, 0xb, 0xd4, 0x2e, 0x3f, 0x4b, 0x4a, 0x13, 0x39, 0x1c
 };
-static std::span<const char> quic_packet_2{reinterpret_cast<const char*>(quic_bytes_2), sizeof(quic_bytes_2)};
+static std::span<const std::uint8_t> quic_packet_2{reinterpret_cast<const std::uint8_t*>(quic_bytes_2), sizeof(quic_bytes_2)};
 
 class QuicTestFixture
 {
@@ -187,13 +187,8 @@ public:
 
     auto classify_packet(PacketView& packet)
     {
-        auto conn_iter = tracker.get_conn(
-            packet.network_hdr->saddr,
-            packet.get_source_port(),
-            packet.network_hdr->daddr,
-            packet.get_dest_port(),
-            packet.network_hdr->protocol);
-        auto& conn = conn_iter->second;
+        auto conn_iter = tracker.get_conn(flow_key(packet));
+        auto& conn = *conn_iter;
 
         conn.track(packet);
         conn.reasm_insert(packet);
@@ -227,17 +222,12 @@ TEST_CASE_METHOD(QuicTestFixture, "Markers work with QUIC", "[quic]")
     REQUIRE(res.first == ClassifyResult::DONE);
     REQUIRE(res.second.value() == L7Proto::QUIC);
 
-    const auto conn_iter = tracker.get_conn(
-        pkt_1.network_hdr->saddr,
-        pkt_1.get_source_port(),
-        pkt_1.network_hdr->daddr,
-        pkt_1.get_dest_port(),
-        pkt_1.network_hdr->protocol);
-    const auto packets = conn_iter->second.reasm_get();
+    const auto conn_iter = tracker.get_conn(flow_key(pkt_1));
+    const auto packets = conn_iter->reasm_get();
     const auto full_payload = concat_quic(packets);
     const auto markers_exp = find_markers_tls(full_payload);
-    const std::string_view host{
-        full_payload.begin() + markers_exp.value().hoststart.value(),
-        full_payload.begin() + markers_exp.value().hostend.value()};
+    const auto host_start = markers_exp.value().hoststart.value();
+    const auto host_length = markers_exp.value().hostend.value() - host_start;
+    const std::string_view host{reinterpret_cast<const char*>(full_payload.data() + host_start), host_length};
     REQUIRE(host == "www.youtube.com");
 }

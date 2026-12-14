@@ -8,6 +8,7 @@
 #include "../src/modify/tcp/disorder.hpp"
 #include "classify/classifier.hpp"
 #include "conntrack/conn_tracker.hpp"
+#include "common.hpp"
 #include "modify/modifier.hpp"
 #include <catch2/catch_all.hpp>
 #include <toml++/impl/parser.hpp>

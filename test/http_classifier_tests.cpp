@@ -28,29 +28,29 @@ public:
         tcp = reinterpret_cast<const tcphdr*>(full_http_req + ip_hdr_size);
     }
 
-    std::pair<std::vector<char>, std::vector<char>> split_at_pos(const int pos)
+    std::pair<std::vector<std::uint8_t>, std::vector<std::uint8_t>> split_at_pos(const int pos)
     {
-        std::span<const char> full_payload(
-        reinterpret_cast<const char*>(full_http_req) + payload_offset,
+        std::span<const std::uint8_t> full_payload(
+        reinterpret_cast<const std::uint8_t*>(full_http_req) + payload_offset,
         sizeof(full_http_req) - payload_offset);
 
         // Split right after the first "\r\n" (end of "GET / HTTP/1.1\r\n"),
         // so the Host header lands entirely in the second fragment.
         const std::size_t split_at = pos; // offset within payload
 
-        std::span<const char> first_fragment_payload = full_payload.subspan(0, split_at);
-        std::span<const char> second_fragment_payload = full_payload.subspan(split_at);
+        std::span<const std::uint8_t> first_fragment_payload = full_payload.subspan(0, split_at);
+        std::span<const std::uint8_t> second_fragment_payload = full_payload.subspan(split_at);
 
-        std::vector<char> first_packet = construct_packet_from(first_fragment_payload, ip, tcp);
+        std::vector<std::uint8_t> first_packet = construct_packet_from(first_fragment_payload, ip, tcp);
 
         // Second fragment starts split_at bytes further into the stream,
         // so its sequence number must advance accordingly.
-        std::vector<char> tcp_second_buf(tcp_hdr_size); // 32 bytes, full header + options
+        std::vector<std::uint8_t> tcp_second_buf(tcp_hdr_size); // 32 bytes, full header + options
         std::memcpy(tcp_second_buf.data(), tcp, tcp_hdr_size);
         auto* tcp_second = reinterpret_cast<tcphdr*>(tcp_second_buf.data());
         tcp_second->seq = htonl(ntohl(tcp->seq) + static_cast<uint32_t>(split_at));
 
-        std::vector<char> second_packet = construct_packet_from(second_fragment_payload, ip, tcp_second);
+        std::vector<std::uint8_t> second_packet = construct_packet_from(second_fragment_payload, ip, tcp_second);
 
         return {first_packet, second_packet};
     }
@@ -59,11 +59,11 @@ public:
 
 TEST_CASE_METHOD(HttpTestFixture, "Full HTTP is classified correctly", "[http_classifier]")
 {
-    std::span<const char> packet{reinterpret_cast<const char*>(full_http_req), sizeof(full_http_req)};
+    std::span<const std::uint8_t> packet{reinterpret_cast<const std::uint8_t*>(full_http_req), sizeof(full_http_req)};
     PacketView pkt = parse_packet_view(packet);
 
-    auto conn_iter = tracker.get_conn(pkt.network_hdr->saddr, pkt.get_source_port(), pkt.network_hdr->daddr, pkt.get_dest_port(), pkt.network_hdr->protocol);
-    auto& conn = conn_iter->second;
+    auto conn_iter = tracker.get_conn(flow_key(pkt));
+    auto& conn = *conn_iter;
     conn.track(pkt);
     conn.reasm_insert(pkt);
 
@@ -80,8 +80,8 @@ TEST_CASE_METHOD(HttpTestFixture, "Split HTTP is classified correctly", "[http_c
     auto first_pkt = parse_packet_view(first_packet);
     auto second_pkt = parse_packet_view(second_packet);
 
-    auto conn_iter = tracker.get_conn(first_pkt.network_hdr->saddr, first_pkt.get_source_port(), first_pkt.network_hdr->daddr, first_pkt.get_dest_port(), first_pkt.network_hdr->protocol);
-    auto& conn = conn_iter->second;
+    auto conn_iter = tracker.get_conn(flow_key(first_pkt));
+    auto& conn = *conn_iter;
 
     conn.track(first_pkt);
     conn.reasm_insert(first_pkt);
@@ -101,8 +101,8 @@ TEST_CASE_METHOD(HttpTestFixture, "Split HTTP at headers end", "[http_classifier
     auto first_pkt = parse_packet_view(first_packet);
     auto second_pkt = parse_packet_view(second_packet);
 
-    auto conn_iter = tracker.get_conn(first_pkt.network_hdr->saddr, first_pkt.get_source_port(), first_pkt.network_hdr->daddr, first_pkt.get_dest_port(), first_pkt.network_hdr->protocol);
-    auto& conn = conn_iter->second;
+    auto conn_iter = tracker.get_conn(flow_key(first_pkt));
+    auto& conn = *conn_iter;
 
     conn.track(first_pkt);
     conn.reasm_insert(first_pkt);
@@ -122,8 +122,8 @@ TEST_CASE_METHOD(HttpTestFixture, "Split HTTP at Host Header", "[http_classifier
     auto first_pkt = parse_packet_view(first_packet);
     auto second_pkt = parse_packet_view(second_packet);
 
-    auto conn_iter = tracker.get_conn(first_pkt.network_hdr->saddr, first_pkt.get_source_port(), first_pkt.network_hdr->daddr, first_pkt.get_dest_port(), first_pkt.network_hdr->protocol);
-    auto& conn = conn_iter->second;
+    auto conn_iter = tracker.get_conn(flow_key(first_pkt));
+    auto& conn = *conn_iter;
 
     conn.track(first_pkt);
     conn.reasm_insert(first_pkt);
@@ -143,8 +143,8 @@ TEST_CASE_METHOD(HttpTestFixture, "Split HTTP at Host Header Value", "[http_clas
     auto first_pkt = parse_packet_view(first_packet);
     auto second_pkt = parse_packet_view(second_packet);
 
-    auto conn_iter = tracker.get_conn(first_pkt.network_hdr->saddr, first_pkt.get_source_port(), first_pkt.network_hdr->daddr, first_pkt.get_dest_port(), first_pkt.network_hdr->protocol);
-    auto& conn = conn_iter->second;
+    auto conn_iter = tracker.get_conn(flow_key(first_pkt));
+    auto& conn = *conn_iter;
 
     conn.track(first_pkt);
     conn.reasm_insert(first_pkt);
