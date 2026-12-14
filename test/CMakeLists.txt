@@ -58,6 +58,7 @@ add_executable(tests
         ../src/sys/nfq.cpp
         ../src/modify/args.cpp
         tcp_state_tests.cpp
+        ipv6_tests.cpp
         ../src/modify/common.cpp
         ../src/modify/markers.cpp
         splitter_general_tests.cpp
