@@ -232,6 +232,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Blob priority over original data", "[spli
     auto& conn = *conn_iter;
     conn.track(packet_1_view);
     conn.reasm_insert(packet_1_view);
+    conn.set_mss(1460);
     auto res = classifier.classify(conn.reasm_get());
     REQUIRE(res.first == ClassifyResult::DONE);
 
@@ -276,6 +277,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Blob and original data are affected by se
     auto& conn = *conn_iter;
     conn.track(packet_1_view);
     conn.reasm_insert(packet_1_view);
+    conn.set_mss(1460);
     auto res = classifier.classify(conn.reasm_get());
     REQUIRE(res.first == ClassifyResult::DONE);
 
@@ -504,4 +506,62 @@ TEST_CASE_METHOD(SplitterTestFixture, "Host check works on original data, not fa
     std::vector<Packet> packets = conn.reasm_get();
     modifier.modify(packets, conn);
     REQUIRE(packets.size() == 3);
+}
+
+TEST_CASE_METHOD(SplitterTestFixture, "Splitter segments fake blobs larger than MSS", "[splitter_modifier][fake_blob]")
+{
+    std::vector<std::uint8_t> blob(200);
+    for (std::size_t i = 0; i < blob.size(); ++i) { blob[i] = static_cast<std::uint8_t>(i); }
+
+    constexpr char HEX[] = "0123456789abcdef";
+    std::string hex_blob = "0x";
+    for (const auto byte : blob) {
+        hex_blob.push_back(HEX[byte >> 4]);
+        hex_blob.push_back(HEX[byte & 0x0f]);
+    }
+    const std::string config = R"toml(
+    [profile.1]
+    port = 443
+    protocol = "tcp"
+
+    [[profile.1.classifiers]]
+    name = "tls_handshake_classifier"
+
+    [[profile.1.modifiers]]
+    name = "splitter"
+    fake_blob = ")toml" + hex_blob + R"toml("
+    )toml";
+    build_tls_splitter(config);
+
+    const auto view = parse_packet_view(bytes_span);
+    auto* conn = tracker.get_conn(flow_key(view));
+    conn->track(view);
+    conn->reasm_insert(view);
+    conn->set_mss(100);
+    auto result = classifier.classify(conn->reasm_get());
+    REQUIRE(result.first == ClassifyResult::DONE);
+
+    auto packets = conn->reasm_get();
+    modifier.modify(packets, *conn);
+
+    std::vector<const Packet*> blob_packets;
+    for (const auto& packet : packets) {
+        if (packet.payload().size() <= 88) { blob_packets.push_back(&packet); }
+    }
+    std::ranges::sort(blob_packets, [](const Packet* lhs, const Packet* rhs) {
+        return ntohl(static_cast<const tcphdr*>(lhs->transport_hdr())->seq)
+            < ntohl(static_cast<const tcphdr*>(rhs->transport_hdr())->seq);
+    });
+
+    std::vector<std::uint8_t> reconstructed;
+    std::uint32_t expected_seq = view.get_seq().value();
+    for (const auto* packet : blob_packets) {
+        REQUIRE(packet->payload().size() <= 88); // MSS 100 minus the 12 bytes of TCP options.
+        REQUIRE(ntohl(static_cast<const tcphdr*>(packet->transport_hdr())->seq) == expected_seq);
+        expected_seq += static_cast<std::uint32_t>(packet->payload().size());
+        reconstructed.insert(reconstructed.end(), packet->payload().begin(), packet->payload().end());
+    }
+
+    REQUIRE(blob_packets.size() == 3);
+    REQUIRE(reconstructed == blob);
 }

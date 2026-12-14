@@ -9,6 +9,7 @@
 #include "../split.hpp"
 #include "modify/fooling.hpp"
 #include "net/checksum.hpp"
+#include "net/helper.hpp"
 #include "spdlog/spdlog.h"
 #include <arpa/inet.h>
 #include <filesystem>
@@ -186,17 +187,13 @@ void Splitter::modify(std::vector<Packet> &packets, ModifyContext& ctx)
     if (args_.fake_blob.has_value()) {
         const auto front_view = parse_packet_view(packets.front());
 
-        Packet new_packet = create_packet_from(front_view, args_.fake_blob.value());
-        new_packet.action.action = PacketAction::Action::SEND;
-        new_packet.action.packet_id = 0;
+        const auto mss = tcp_payload_mss(packets.front(), static_cast<std::size_t>(ctx.conn.get().get_mss()));
 
-        std::vector<Packet> blob_packets;
-        const auto fake_n = static_cast<std::size_t>(args_.repeats.value_or(1));
-        blob_packets.reserve(fake_n);
-        for (std::size_t i = 0; i < fake_n; ++i) {
-            blob_packets.push_back(new_packet);
-            blob_packets.back().is_fake_blob = true;
-            calc_packet_checksum(blob_packets.back());
+        auto blob_packets = segmentize(args_.fake_blob.value(), mss, packets.front(), front_view.get_seq().value());
+        for (auto& pkt : blob_packets) {
+            pkt.action.action = PacketAction::Action::SEND;
+            pkt.action.packet_id = 0;
+            pkt.is_fake_blob = true;
         }
 
         process_fake(blob_packets, ctx);

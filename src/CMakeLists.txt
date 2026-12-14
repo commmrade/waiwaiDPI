@@ -52,6 +52,8 @@ add_executable(main main.cpp
         net/ip.hpp
         sys/firewall/firewall.cpp
         sys/firewall/firewall.hpp
+        net/helper.cpp
+        net/helper.hpp
 )
 
 target_include_directories(main PUBLIC ${MNL_INCLUDE_DIRS} ${NETFILTER_QUEUE_INCLUDE_DIRS})

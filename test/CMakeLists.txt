@@ -76,6 +76,7 @@ add_executable(tests
         ../src/classify/udp/quic_classifier.cpp
         ../src/modify/fooling.cpp
         quic_classifier_tests.cpp
+        ../src/net/helper.cpp
 )
 
 target_include_directories(tests PRIVATE "${CMAKE_SOURCE_DIR}/src")
