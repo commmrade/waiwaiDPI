@@ -3,52 +3,171 @@
 //
 
 #define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
-#include "spdlog/spdlog.h"
 #include "hostfakesplit.hpp"
+
+#include "modify/fooling.hpp"
 #include "modify/split.hpp"
+#include "spdlog/spdlog.h"
+
+#include <random>
 #include <ranges>
 
-void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
+struct FakeHostOptions
 {
-    // TODO: use arguments instead of hardcode
+    // Characters used for the random part. Hyphens are only placed inside a label.
+    std::string_view charset = "abcdefghijklmnopqrstuvwxyz0123456789";
+    // Forced tail, e.g. ".com". Ignored if longer than the host.
+    std::string_view suffix{};
+    // Keep '.' at their original positions (preserves the label layout).
+    bool keep_dots = true;
+    // Keep the last label (".com") unchanged. Ignored if `suffix` is applied.
+    bool keep_tld = false;
+    // Allow '-' inside labels (only if present in `charset`).
+    bool allow_hyphens = true;
+};
 
-    const std::array<Position, 2> positions{
-        Position { .arg = std::string{Markers::HOSTSTART_STR}, .operation = Position::Operation::None, .offset = 0 },
-        Position { .arg = std::string{Markers::HOSTEND_STR}, .operation = Position::Operation::None, .offset = 0 },
+static std::string generate_hostname(const std::string_view host, const FakeHostOptions &opt = {})
+{
+    const size_t n = host.size();
+    if (n == 0) {
+        return {};
+    }
+
+    // Pools: `edge` for first/last char of a label, `inner` for the rest.
+    std::string edge, inner;
+    for (const char c : opt.charset) {
+        if (c == '.') {
+            continue;
+        }
+        if (c != '-') {
+            edge.push_back(c);
+        }
+        if (c != '-' || opt.allow_hyphens) {
+            inner.push_back(c);
+        }
+    }
+    if (edge.empty()) {
+        return std::string(host); // nothing valid to generate from
+    }
+
+    thread_local std::mt19937_64 rng{std::random_device{}()};
+
+    std::string out(host);
+    size_t tail = 0;
+    if (!opt.suffix.empty() && opt.suffix.size() <= n) {
+        tail = opt.suffix.size();
+        out.replace(n - tail, tail, opt.suffix);
+    } else if (opt.keep_tld) {
+        if (const size_t p = host.rfind('.'); p != std::string_view::npos) {
+            tail = n - p;
+        }
+    }
+    const size_t fill = n - tail;
+
+    auto pick = [&](const std::string &pool) {
+        return pool[std::uniform_int_distribution<size_t>(0, pool.size() - 1)(rng)];
     };
 
-    for (const auto& pos : positions) {
-        auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-            return !packet.is_fake_blob;
-        });
+    // Retry in the (unlikely) case the result equals the real host.
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        for (size_t i = 0; i < fill; ++i) {
+            if (opt.keep_dots && host[i] == '.') {
+                out[i] = '.';
+                continue;
+            }
+            const bool start = i == 0 || (opt.keep_dots && host[i - 1] == '.');
+            const bool end = i + 1 == n
+                || (i + 1 >= fill ? out[i + 1] == '.' : opt.keep_dots && host[i + 1] == '.');
+            out[i] = pick((start || end) ? edge : inner);
+        }
+        if (out != host) {
+            break;
+        }
+    }
+    return out;
+}
 
-        auto res = split::split(filtered_packets, pos, ctx.markers, ctx.conn.get().payload_proto());
-        if (!res) {
-            SPDLOG_WARN(
-                    "Wasn't able to split packet at {}:{}, because: {}", pos.arg, pos.offset, res.error());
+void HostFakeSplit::process_fake(const ModifyContext& ctx, std::vector<Packet>& packets, const std::string_view fake_host)
+{
+    for (auto& packet : packets) {
+        packet.is_fake_blob = true;
+        packet.action.action = PacketAction::Action::SEND;
+        packet.action.packet_id = 0;
+
+        std::memcpy(std::next(packet.packet.data(), packet.payload_offset), fake_host.data(), fake_host.size());
+        calc_packet_checksum(packet);
+    }
+
+    if (args_.badcksum) {
+        fooling::badchecksum(packets, ctx.conn.get().get_l4_proto());
+    }
+
+    if (args_.seq_offset.has_value()) {
+        if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
+            fooling::sequence_offset(packets, args_.seq_offset.value());
+        } else {
+            SPDLOG_ERROR("Seq. Offset is defined but the L4 protocol is not TCP");
         }
     }
 
-    auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-        return !packet.is_fake_blob;
-    });
+    if (args_.ts_offset.has_value()) {
+        if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
+            fooling::timestamp_offset(packets, args_.ts_offset.value());
+        } else {
+            SPDLOG_WARN("TS Offset is defined but the protocol is not TCP");
+        }
+    }
 
-    auto [view_iter, _] = helpers::find_packet_by_offset(filtered_packets, ctx.markers.hoststart.value());
+    if (args_.tcp_md5) {
+        if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
+            fooling::tcp_md5(packets);
+        } else {
+            SPDLOG_ERROR("TCP MD5 is used only for TCP");
+        }
+    }
+
+    if (args_.ip_ttl.has_value()) {
+        fooling::ip_ttl(packets, args_.ip_ttl.value());
+    }
+}
+
+void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
+{
+    const std::array<Position, 2> positions{
+        Position{ .arg = std::string{ Markers::HOSTSTART_STR }, .operation = Position::Operation::None, .offset = 0 },
+        Position{ .arg = std::string{ Markers::HOSTEND_STR }, .operation = Position::Operation::None, .offset = 0 },
+    };
+
+    for (const auto &pos : positions) {
+        auto filtered_packets =
+            std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
+
+        auto res = split::split(filtered_packets, pos, ctx.markers, ctx.conn.get().payload_proto());
+        if (!res) {
+            SPDLOG_WARN("Wasn't able to split packet at {}:{}, because: {}", pos.arg, pos.offset, res.error());
+        }
+    }
+
+    auto filtered_packets =
+        std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
+
+    auto [view_iter, offset] = split::helpers::find_packet_by_offset(filtered_packets, ctx.markers.hoststart.value());
     auto iter = view_iter.base();
 
-    // TODO: generate it properly
-    const std::string_view fake_host{"ovsvozgooner.me"};
+    const std::string_view real_host{ reinterpret_cast<const char *>(std::next(ctx.full_payload.data(),
+                                          static_cast<std::ptrdiff_t>(ctx.markers.hoststart.value()))),
+        ctx.markers.hostend.value() - ctx.markers.hoststart.value() };
+    const auto fake_host = generate_hostname(real_host);
 
-    auto host_fake_1 = *iter;
-    std::memcpy(std::next(host_fake_1.packet.data(), host_fake_1.payload_offset), fake_host.data(), fake_host.size());
+    std::vector<Packet> fake_packets(2);
+    for (auto & fake_packet : fake_packets) {
+        fake_packet = *iter;
+    }
 
-    auto host_fake_2 = *iter;
-    std::memcpy(std::next(host_fake_2.packet.data(), host_fake_2.payload_offset), fake_host.data(), fake_host.size());
+    process_fake(ctx, fake_packets, fake_host);
 
-    iter = packets.insert(iter, std::move(host_fake_1));
-    packets.insert(std::next(iter, 2), std::move(host_fake_2));
-
-    // TODO: Apply fooling
+    iter = packets.insert(iter, std::move(fake_packets.front()));
+    packets.insert(std::next(iter, 2), std::move(fake_packets.back()));
 }
 
 bool HostFakeSplit::matches([[maybe_unused]] const std::vector<Packet> &packets, const Connection &conn) const

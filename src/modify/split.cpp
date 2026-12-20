@@ -13,7 +13,7 @@
 #include <ranges>
 #include <spdlog/spdlog.h>
 
-namespace helpers {
+namespace split::helpers {
 
 std::size_t do_operation(const std::size_t start, const Position::Operation oper, const std::size_t offset)
 {

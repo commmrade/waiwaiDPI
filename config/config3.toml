@@ -7,4 +7,4 @@ name = "tls_handshake_classifier"
 
 [[profile.2.modifiers]]
 name = "hostfakesplit"
-badcksum = true
+tcp_md5 = true
