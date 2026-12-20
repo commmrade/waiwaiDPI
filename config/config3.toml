@@ -6,6 +6,5 @@ protocol = "tcp"
 name = "tls_handshake_classifier"
 
 [[profile.2.modifiers]]
-name = "splitter"
-fake_blob = "/home/klewy/random.bin"
+name = "hostfakesplit"
 badcksum = true

@@ -4,11 +4,27 @@
 
 #ifndef WAIWAIDPI_HOSTFAKESPLIT_HPP
 #define WAIWAIDPI_HOSTFAKESPLIT_HPP
+
+#include "modify/args.hpp"
 #include "modify/modifier.hpp"
 
 
 class HostFakeSplit final : public IModifier
 {
+private:
+    struct
+    {
+        bool badcksum{ false };
+        std::optional<int> seq_offset;
+        std::optional<int> ts_offset;
+        bool tcp_md5{false};
+        std::optional<std::uint8_t> ip_ttl;
+        std::optional<L7Proto> l7_payload;
+        std::optional<int> repeats;
+
+        // TODO: additonal arguments
+    } args_;
+
 public:
     void modify(std::vector<Packet> &packets, ModifyContext &ctx) override;
     [[nodiscard]] bool matches(const std::vector<Packet> &packets,
