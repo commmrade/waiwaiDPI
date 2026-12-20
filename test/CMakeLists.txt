@@ -75,6 +75,7 @@ add_executable(tests
         ../src/net/quic.hpp
         ../src/classify/udp/quic_classifier.cpp
         ../src/modify/fooling.cpp
+        ../src/modify/tcp/hostfakesplit.cpp
         quic_classifier_tests.cpp
         ../src/net/helper.cpp
 )

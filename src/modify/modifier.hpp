@@ -29,7 +29,9 @@ public:
     [[nodiscard]] virtual bool matches(const std::vector<Packet> &packets,
         const Connection &conn) const = 0;// used to make sure that these packets can be processed by this modifier
     virtual void parse_config([[maybe_unused]] const toml::table *table) {}
-    // [[nodiscard]] virtual constexpr std::string_view name() const = 0;
+
+    // [[nodiscard]] static constexpr std::string_view name() const = 0;
+    // [[nodiscard]] static constexpr int transport_protocol() { return IPPROTO_TCP; }
 };
 
 class Modifier
