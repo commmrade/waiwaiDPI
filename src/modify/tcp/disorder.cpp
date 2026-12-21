@@ -25,19 +25,19 @@ static std::optional<std::size_t> calculate_seqovl_off(const Position &seqovl, c
     if (pos.arg == Markers::HOSTSTART_STR) {
         if (!marks.hoststart.has_value()) { return std::nullopt; }
 
-        ret = helpers::do_operation(marks.hoststart.value(), pos.operation, pos.offset);
+        ret = split::helpers::do_operation(marks.hoststart.value(), pos.operation, pos.offset);
     } else if (pos.arg == Markers::HOSTEND_STR) {
         if (!marks.hostend.has_value()) { return std::nullopt; }
 
-        ret = helpers::do_operation(marks.hostend.value(), pos.operation, pos.offset);
+        ret = split::helpers::do_operation(marks.hostend.value(), pos.operation, pos.offset);
     } else if (pos.arg == Markers::HOSTMID_STR) {
         if (!marks.hostmid.has_value()) { return std::nullopt; }
 
-        ret = helpers::do_operation(marks.hostmid.value(), pos.operation, pos.offset);
+        ret = split::helpers::do_operation(marks.hostmid.value(), pos.operation, pos.offset);
     } else if (pos.arg == Markers::SNIEXT_STR) {
         if (!marks.hostend.has_value()) { return std::nullopt; }
 
-        ret = helpers::do_operation(marks.sniext.value(), pos.operation, pos.offset);
+        ret = split::helpers::do_operation(marks.sniext.value(), pos.operation, pos.offset);
     } else {
         ret = pos.offset;
     }

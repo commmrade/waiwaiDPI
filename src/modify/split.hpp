@@ -15,9 +15,8 @@
 #include <algorithm>
 
 
-namespace helpers {
+namespace split::helpers {
 std::size_t do_operation(const std::size_t start, const Position::Operation oper, const std::size_t offset);
-
 
 template<std::ranges::range Range>
 std::pair<std::ranges::iterator_t<Range>, std::size_t>

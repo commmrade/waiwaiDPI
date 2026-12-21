@@ -9,6 +9,7 @@
 #include "../src/modify/tcp/splitter.hpp"
 #include "classify/tcp/tls_classifier.hpp"
 #include "common.hpp"
+#include "fixture_blobs.hpp"
 #include "net/checksum.hpp"
 
 #include <catch2/catch_all.hpp>
@@ -35,6 +36,7 @@ public:
         if (!p) {
             throw std::runtime_error("profile.1 not found or not a table");
         }
+        resolve_fixture_blobs(*p);
         return std::move(*p);
     }
 

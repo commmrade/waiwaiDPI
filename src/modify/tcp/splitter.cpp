@@ -3,6 +3,7 @@
 //
 
 #define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
+#include "spdlog/spdlog.h"
 #include "splitter.hpp"
 #include "../common.hpp"
 #include "../markers.hpp"
@@ -10,7 +11,6 @@
 #include "modify/fooling.hpp"
 #include "net/checksum.hpp"
 #include "net/helper.hpp"
-#include "spdlog/spdlog.h"
 #include <arpa/inet.h>
 #include <filesystem>
 #include <fstream>

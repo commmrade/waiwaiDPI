@@ -15,8 +15,6 @@ class Disorder : public IModifier
     struct
     {
         std::vector<Position> splits;
-        std::optional<std::unordered_set<std::string>> allowed_hosts;// if std::nullopt, then let everything through
-        std::optional<std::unordered_set<std::uint32_t>> allowed_ips;// if nullopt, then let everything through
         std::optional<std::vector<std::uint8_t>> fake_blob;
         bool badcksum{ false };
         std::optional<int> seq_offset;

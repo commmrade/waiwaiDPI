@@ -124,22 +124,6 @@ TEST_CASE_METHOD(DisorderTestFixture, "Seqovl works correctly if bigger than the
 }
 
 
-static std::vector<std::uint8_t> get_file(const std::filesystem::path& path)
-{
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        throw std::runtime_error("File does not exist");
-    }
-
-    file.seekg(0, std::ios::end);
-    std::streampos file_size = file.tellg();
-    file.seekg(0, std::ios::beg);
-
-    std::vector<std::uint8_t> buf(static_cast<std::size_t>(file_size));
-    file.read(reinterpret_cast<char*>(buf.data()), file_size);
-    return buf;
-}
-
 TEST_CASE_METHOD(DisorderTestFixture, "Fake blob is not reversed", "[disorder_modifier]")
 {
     constexpr std::string_view config = R"toml(
@@ -152,7 +136,7 @@ TEST_CASE_METHOD(DisorderTestFixture, "Fake blob is not reversed", "[disorder_mo
 
     [[profile.1.modifiers]]
     name = "disorder"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     )toml";
     build_disorder(config);
 
@@ -169,7 +153,7 @@ TEST_CASE_METHOD(DisorderTestFixture, "Fake blob is not reversed", "[disorder_mo
     modifier.modify(packets, conn);
     REQUIRE(packets.size() == 2);
 
-    const auto blob = get_file("/home/klewy/Downloads/tls_clienthello_www_google_com.bin");
+    const auto blob = read_fixture_blob("tls_clienthello_www_google_com.bin");
     const auto& front = packets.front();
     const auto front_payload = front.payload();
 
@@ -197,7 +181,7 @@ TEST_CASE_METHOD(DisorderTestFixture, "Host check works on original data, not fa
 
     [[profile.1.modifiers]]
     name = "disorder"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
 
     [[profile.1.modifiers]]
     name = "disorder"

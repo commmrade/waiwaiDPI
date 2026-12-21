@@ -9,11 +9,11 @@
 #include "classify/udp/quic_classifier.hpp"
 #include "modify/tcp/disorder.hpp"
 #include "modify/tcp/splitter.hpp"
-
+#include "modify/tcp/hostfakesplit.hpp"
 #include <arpa/inet.h>
 
 #define LIST_CLASSIFIER_TYPES TlsHandshakeClassifier, HttpClassifier, QuicClassifier
-#define LIST_MODIFIER_TYPES Splitter, Disorder, Fake
+#define LIST_MODIFIER_TYPES Splitter, Disorder, Fake, HostFakeSplit
 
 template<typename ... Ts>
 std::unique_ptr<PayloadClassifier> create_classifier_impl(const std::string_view name, const int transport_proto)
@@ -191,25 +191,7 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
 
 
         // set up a rule
-
         fw.add_filter(static_cast<std::uint8_t>(protocol), port, Connection::MAX_REASM_SEGMENTS(), queue_number);
-        // if (!iptables::rule_exists(std::format("-A OUTPUT -p {} -m {} --dport {} "
-        //                              "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
-        //                              "-j NFQUEUE --queue-num {}",
-        //         protocol_str,
-        //         protocol_str,
-        //         port,
-        //         Connection::MAX_REASM_SEGMENTS(),
-        //         queue_number), family)) {
-        //     iptables::rule_add(
-        //         std::format("-A OUTPUT -p {} --dport {} "
-        //                     "-m connbytes --connbytes 0:{} --connbytes-dir original --connbytes-mode packets "
-        //                     "-j NFQUEUE --queue-num {}",
-        //             protocol_str,
-        //             port,
-        //             Connection::MAX_REASM_SEGMENTS(),
-        //             queue_number), family);
-        // }
     }
 
     return ret;
