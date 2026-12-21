@@ -166,8 +166,15 @@ void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
 
     process_fake(ctx, fake_packet, fake_host);
 
-    iter = packets.insert(iter, fake_packet);
-    packets.insert(std::next(iter, 2), fake_packet);
+    const auto insert_n = args_.repeats.value_or(1);
+    for (auto i = 0; i < insert_n; ++i) {
+        iter = packets.insert(iter, fake_packet);
+        std::advance(iter, 1);
+    }
+    std::advance(iter, 1);
+    for (auto i = 0; i < insert_n; ++i) {
+        iter = packets.insert(iter, fake_packet);
+    }
 }
 
 bool HostFakeSplit::matches([[maybe_unused]] const std::vector<Packet> &packets, const Connection &conn) const
