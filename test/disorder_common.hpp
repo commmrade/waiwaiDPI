@@ -9,6 +9,7 @@
 #include "classify/classifier.hpp"
 #include "conntrack/conn_tracker.hpp"
 #include "common.hpp"
+#include "fixture_blobs.hpp"
 #include "modify/modifier.hpp"
 #include <catch2/catch_all.hpp>
 #include <toml++/impl/parser.hpp>
@@ -33,6 +34,7 @@ public:
         if (!p) {
             throw std::runtime_error("profile.1 not found or not a table");
         }
+        resolve_fixture_blobs(*p);
         return std::move(*p);
     }
 

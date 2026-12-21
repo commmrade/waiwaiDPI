@@ -222,7 +222,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Blob priority over original data", "[spli
 
     [[profile.1.modifiers]]
     name = "splitter"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     ip_ttl = 5
     )toml";
     build_tls_splitter(config);
@@ -263,7 +263,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Blob and original data are affected by se
 
     [[profile.1.modifiers]]
     name = "splitter"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     ip_ttl = 5
 
     [[profile.1.modifiers]]
@@ -308,7 +308,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for fake blob", "[splitter_modifie
 
     [[profile.1.modifiers]]
     name = "splitter"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     seqovl = 100
 
     [[profile.1.modifiers]]
@@ -351,7 +351,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for original data", "[splitter_mod
 
     [[profile.1.modifiers]]
     name = "splitter"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
 
     [[profile.1.modifiers]]
     name = "splitter"
@@ -393,7 +393,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for both fake and original data", 
 
     [[profile.1.modifiers]]
     name = "splitter"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     seqovl = 100
 
     [[profile.1.modifiers]]
@@ -483,7 +483,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Host check works on original data, not fa
 
     [[profile.1.modifiers]]
     name = "splitter"
-    fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+    fake_blob = "fixture:tls_clienthello_www_google_com.bin"
 
     [[profile.1.modifiers]]
     name = "splitter"

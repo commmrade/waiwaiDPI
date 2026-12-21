@@ -76,11 +76,13 @@ add_executable(tests
         ../src/classify/udp/quic_classifier.cpp
         ../src/modify/fooling.cpp
         ../src/modify/tcp/hostfakesplit.cpp
+        hostfakesplit_tests.cpp
         quic_classifier_tests.cpp
         ../src/net/helper.cpp
 )
 
 target_include_directories(tests PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_compile_definitions(tests PRIVATE TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 target_link_libraries(
   tests
@@ -93,6 +95,9 @@ target_link_libraries(
           Catch2::Catch2WithMain
           cryptopp::cryptopp
 )
+
+target_compile_definitions(tests PRIVATE
+        TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 waiwaiDPI_configure_linker(tests)
 
