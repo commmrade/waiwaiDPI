@@ -6,5 +6,9 @@ protocol = "tcp"
 name = "tls_handshake_classifier"
 
 [[profile.2.modifiers]]
+name = "splitter"
+split_at = ["hostmid"]
+
+[[profile.2.modifiers]]
 name = "hostfakesplit"
 tcp_md5 = true

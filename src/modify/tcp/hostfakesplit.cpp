@@ -87,16 +87,16 @@ static std::string generate_hostname(const std::string_view host, const FakeHost
     return out;
 }
 
-void HostFakeSplit::process_fake(const ModifyContext& ctx, std::vector<Packet>& packets, const std::string_view fake_host)
+void HostFakeSplit::process_fake(const ModifyContext& ctx, Packet& fake_packet, const std::string_view fake_host)
 {
-    for (auto& packet : packets) {
-        packet.is_fake_blob = true;
-        packet.action.action = PacketAction::Action::SEND;
-        packet.action.packet_id = 0;
+    fake_packet.is_fake_blob = true;
+    fake_packet.action.action = PacketAction::Action::SEND;
+    fake_packet.action.packet_id = 0;
+    std::memcpy(std::next(fake_packet.packet.data(), fake_packet.payload_offset), fake_host.data(), fake_host.size());
+    calc_packet_checksum(fake_packet);
 
-        std::memcpy(std::next(packet.packet.data(), packet.payload_offset), fake_host.data(), fake_host.size());
-        calc_packet_checksum(packet);
-    }
+    // VERY nasty hack
+    std::vector packets{std::move(fake_packet)};
 
     if (args_.badcksum) {
         fooling::badchecksum(packets, ctx.conn.get().get_l4_proto());
@@ -129,6 +129,8 @@ void HostFakeSplit::process_fake(const ModifyContext& ctx, std::vector<Packet>& 
     if (args_.ip_ttl.has_value()) {
         fooling::ip_ttl(packets, args_.ip_ttl.value());
     }
+
+    fake_packet = std::move(packets.front());
 }
 
 void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
@@ -159,15 +161,13 @@ void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
         ctx.markers.hostend.value() - ctx.markers.hoststart.value() };
     const auto fake_host = generate_hostname(real_host);
 
-    std::vector<Packet> fake_packets(2);
-    for (auto & fake_packet : fake_packets) {
-        fake_packet = *iter;
-    }
+    const PacketView view = parse_packet_view(*iter);
+    auto fake_packet = create_packet_from(view, std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(fake_host.data()), fake_host.size()));
 
-    process_fake(ctx, fake_packets, fake_host);
+    process_fake(ctx, fake_packet, fake_host);
 
-    iter = packets.insert(iter, std::move(fake_packets.front()));
-    packets.insert(std::next(iter, 2), std::move(fake_packets.back()));
+    iter = packets.insert(iter, fake_packet);
+    packets.insert(std::next(iter, 2), fake_packet);
 }
 
 bool HostFakeSplit::matches([[maybe_unused]] const std::vector<Packet> &packets, const Connection &conn) const

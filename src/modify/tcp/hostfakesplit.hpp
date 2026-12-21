@@ -25,7 +25,7 @@ private:
         // TODO: additonal arguments
     } args_;
 
-    void process_fake(const ModifyContext& ctx, std::vector<Packet>& packets, const std::string_view fake_host);
+    void process_fake(const ModifyContext& ctx, Packet& fake_packet, const std::string_view fake_host);
 public:
     void modify(std::vector<Packet> &packets, ModifyContext &ctx) override;
     [[nodiscard]] bool matches(const std::vector<Packet> &packets,
