@@ -22,7 +22,8 @@ private:
         std::optional<L7Proto> l7_payload;
         std::optional<int> repeats;
 
-        // TODO: additonal arguments
+        std::optional<std::string> tl_charset;
+        std::optional<std::string> tl_suffix;
     } args_;
 
     void process_fake(const ModifyContext& ctx, Packet& fake_packet, const std::string_view fake_host);

@@ -15,9 +15,9 @@
 struct FakeHostOptions
 {
     // Characters used for the random part. Hyphens are only placed inside a label.
-    std::string_view charset = "abcdefghijklmnopqrstuvwxyz0123456789";
+    std::string_view charset = "abcdefghijklmnopqrstuvwxyz";
     // Forced tail, e.g. ".com". Ignored if longer than the host.
-    std::string_view suffix{};
+    std::string_view suffix;
     // Keep '.' at their original positions (preserves the label layout).
     bool keep_dots = true;
     // Keep the last label (".com") unchanged. Ignored if `suffix` is applied.
@@ -29,28 +29,20 @@ struct FakeHostOptions
 static std::string generate_hostname(const std::string_view host, const FakeHostOptions &opt = {})
 {
     const size_t n = host.size();
-    if (n == 0) {
-        return {};
-    }
+    if (n == 0) { return {}; }
 
     // Pools: `edge` for first/last char of a label, `inner` for the rest.
     std::string edge, inner;
     for (const char c : opt.charset) {
-        if (c == '.') {
-            continue;
-        }
-        if (c != '-') {
-            edge.push_back(c);
-        }
-        if (c != '-' || opt.allow_hyphens) {
-            inner.push_back(c);
-        }
+        if (c == '.') { continue; }
+        if (c != '-') { edge.push_back(c); }
+        if (c != '-' || opt.allow_hyphens) { inner.push_back(c); }
     }
     if (edge.empty()) {
-        return std::string(host); // nothing valid to generate from
+        return std::string(host);// nothing valid to generate from
     }
 
-    thread_local std::mt19937_64 rng{std::random_device{}()};
+    thread_local std::mt19937_64 rng{ std::random_device{}() };
 
     std::string out(host);
     size_t tail = 0;
@@ -58,9 +50,7 @@ static std::string generate_hostname(const std::string_view host, const FakeHost
         tail = opt.suffix.size();
         out.replace(n - tail, tail, opt.suffix);
     } else if (opt.keep_tld) {
-        if (const size_t p = host.rfind('.'); p != std::string_view::npos) {
-            tail = n - p;
-        }
+        if (const size_t p = host.rfind('.'); p != std::string_view::npos) { tail = n - p; }
     }
     const size_t fill = n - tail;
 
@@ -76,18 +66,15 @@ static std::string generate_hostname(const std::string_view host, const FakeHost
                 continue;
             }
             const bool start = i == 0 || (opt.keep_dots && host[i - 1] == '.');
-            const bool end = i + 1 == n
-                || (i + 1 >= fill ? out[i + 1] == '.' : opt.keep_dots && host[i + 1] == '.');
+            const bool end = i + 1 == n || (i + 1 >= fill ? out[i + 1] == '.' : opt.keep_dots && host[i + 1] == '.');
             out[i] = pick((start || end) ? edge : inner);
         }
-        if (out != host) {
-            break;
-        }
+        if (out != host) { break; }
     }
     return out;
 }
 
-void HostFakeSplit::process_fake(const ModifyContext& ctx, Packet& fake_packet, const std::string_view fake_host)
+void HostFakeSplit::process_fake(const ModifyContext &ctx, Packet &fake_packet, const std::string_view fake_host)
 {
     fake_packet.is_fake_blob = true;
     fake_packet.action.action = PacketAction::Action::SEND;
@@ -96,11 +83,9 @@ void HostFakeSplit::process_fake(const ModifyContext& ctx, Packet& fake_packet, 
     calc_packet_checksum(fake_packet);
 
     // VERY nasty hack
-    std::vector packets{std::move(fake_packet)};
+    std::array<Packet, 1> packets{ std::move(fake_packet) };
 
-    if (args_.badcksum) {
-        fooling::badchecksum(packets, ctx.conn.get().get_l4_proto());
-    }
+    if (args_.badcksum) { fooling::badchecksum(packets, ctx.conn.get().get_l4_proto()); }
 
     if (args_.seq_offset.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -126,9 +111,7 @@ void HostFakeSplit::process_fake(const ModifyContext& ctx, Packet& fake_packet, 
         }
     }
 
-    if (args_.ip_ttl.has_value()) {
-        fooling::ip_ttl(packets, args_.ip_ttl.value());
-    }
+    if (args_.ip_ttl.has_value()) { fooling::ip_ttl(packets, args_.ip_ttl.value()); }
 
     fake_packet = std::move(packets.front());
 }
@@ -159,10 +142,12 @@ void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
     const std::string_view real_host{ reinterpret_cast<const char *>(std::next(ctx.full_payload.data(),
                                           static_cast<std::ptrdiff_t>(ctx.markers.hoststart.value()))),
         ctx.markers.hostend.value() - ctx.markers.hoststart.value() };
-    const auto fake_host = generate_hostname(real_host);
+    const auto fake_host =
+        generate_hostname(real_host, { .charset = args_.tl_charset.value_or("abcdefghijklmnopqrstuvwxyz"), .suffix = args_.tl_suffix.value_or(std::string{}) });
 
     const PacketView view = parse_packet_view(*iter);
-    auto fake_packet = create_packet_from(view, std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(fake_host.data()), fake_host.size()));
+    auto fake_packet = create_packet_from(view,
+        std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t *>(fake_host.data()), fake_host.size()));
 
     process_fake(ctx, fake_packet, fake_host);
 
@@ -172,9 +157,7 @@ void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
         std::advance(iter, 1);
     }
     std::advance(iter, 1);
-    for (auto i = 0; i < insert_n; ++i) {
-        iter = packets.insert(iter, fake_packet);
-    }
+    for (auto i = 0; i < insert_n; ++i) { iter = packets.insert(iter, fake_packet); }
 }
 
 bool HostFakeSplit::matches([[maybe_unused]] const std::vector<Packet> &packets, const Connection &conn) const
@@ -234,5 +217,21 @@ void HostFakeSplit::parse_config(const toml::table *table)
         if (!repeats_node->is_number()) { throw std::runtime_error("'repeats' must be a number"); }
 
         args_.repeats.emplace(repeats_node->as_integer()->get());
+    }
+
+    const auto *tl_charset_node = table->get("tl_charset");
+    if (tl_charset_node != nullptr) {
+        if (!tl_charset_node->is_string()) { throw std::runtime_error("tl_charset must be a string"); }
+
+        const auto str = tl_charset_node->as_string()->get();
+        args_.tl_charset.emplace(str);
+    }
+
+    const auto *tl_suffix_node = table->get("tl_suffix");
+    if (tl_suffix_node != nullptr) {
+        if (!tl_suffix_node->is_string()) { throw std::runtime_error("tl_charset must be a string"); }
+
+        const auto str = tl_suffix_node->as_string()->get();
+        args_.tl_suffix.emplace(str);
     }
 }
