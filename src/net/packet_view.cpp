@@ -117,7 +117,10 @@ Packet create_packet_from(const PacketView &pkt, std::span<const std::uint8_t> n
 {
     Packet res = create_packet(pkt);
     res.packet.resize(static_cast<std::size_t>(res.payload_offset) + new_payload.size());
-    std::memcpy(std::next(res.packet.data(), res.payload_offset), new_payload.data(), new_payload.size());
+
+    if (!new_payload.empty()) {
+        std::memcpy(std::next(res.packet.data(), res.payload_offset), new_payload.data(), new_payload.size());
+    }
 
     if (res.network.proto == ETH_P_IP) {
         static_cast<iphdr*>(res.network_hdr())->tot_len =

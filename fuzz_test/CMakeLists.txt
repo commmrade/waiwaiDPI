@@ -81,3 +81,68 @@ add_waiwai_fuzz_target(
     ../src/net/encrypt.cpp
 )
 target_link_libraries(fuzz_quic_classifier PRIVATE cryptopp::cryptopp)
+add_waiwai_fuzz_target(
+    fuzz_fake_modifier
+    fuzz_fake_modifier.cpp
+    ../src/modify/common/fake.cpp
+    ../src/modify/args.cpp
+    ../src/modify/fooling.cpp
+    ../src/net/checksum.cpp
+    ../src/net/packet_view.cpp
+)
+target_link_libraries(fuzz_fake_modifier PRIVATE
+    tomlplusplus
+    spdlog::spdlog_header_only
+)
+target_compile_definitions(fuzz_fake_modifier PRIVATE SPDLOG_USE_STD_FORMAT)
+add_waiwai_fuzz_target(
+    fuzz_disorder_modifier
+    fuzz_disorder_modifier.cpp
+    ../src/modify/tcp/disorder.cpp
+    ../src/modify/args.cpp
+    ../src/modify/common.cpp
+    ../src/modify/split.cpp
+    ../src/modify/markers.cpp
+    ../src/modify/fooling.cpp
+    ../src/net/checksum.cpp
+    ../src/net/packet_view.cpp
+)
+target_link_libraries(fuzz_disorder_modifier PRIVATE
+    tomlplusplus
+    spdlog::spdlog_header_only
+    fmt::fmt-header-only
+)
+target_compile_definitions(fuzz_disorder_modifier PRIVATE SPDLOG_USE_STD_FORMAT)
+add_waiwai_fuzz_target(
+    fuzz_splitter_modifier
+    fuzz_splitter_modifier.cpp
+    ../src/modify/tcp/splitter.cpp
+    ../src/modify/args.cpp
+    ../src/modify/common.cpp
+    ../src/modify/split.cpp
+    ../src/modify/fooling.cpp
+    ../src/net/checksum.cpp
+    ../src/net/packet_view.cpp
+)
+target_link_libraries(fuzz_splitter_modifier PRIVATE
+    tomlplusplus
+    spdlog::spdlog_header_only
+    fmt::fmt-header-only
+)
+target_compile_definitions(fuzz_splitter_modifier PRIVATE SPDLOG_USE_STD_FORMAT)
+add_waiwai_fuzz_target(
+    fuzz_hostfakesplit_modifier
+    fuzz_hostfakesplit_modifier.cpp
+    ../src/modify/tcp/hostfakesplit.cpp
+    ../src/modify/args.cpp
+    ../src/modify/split.cpp
+    ../src/modify/fooling.cpp
+    ../src/net/checksum.cpp
+    ../src/net/packet_view.cpp
+)
+target_link_libraries(fuzz_hostfakesplit_modifier PRIVATE
+    tomlplusplus
+    spdlog::spdlog_header_only
+    fmt::fmt-header-only
+)
+target_compile_definitions(fuzz_hostfakesplit_modifier PRIVATE SPDLOG_USE_STD_FORMAT)

@@ -79,6 +79,7 @@ add_executable(tests
         ../src/modify/fooling.cpp
         ../src/modify/tcp/hostfakesplit.cpp
         hostfakesplit_tests.cpp
+        fake_modifier_tests.cpp
         quic_classifier_tests.cpp
         ../src/net/helper.cpp
 )

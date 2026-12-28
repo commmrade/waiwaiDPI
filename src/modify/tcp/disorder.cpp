@@ -152,7 +152,6 @@ void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
         std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
     if (!args_.splits.empty()) {
-        SPDLOG_INFO("DOING SPLIT");
         for (const auto &split_pos : args_.splits) {
             auto split_view =
                 std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
