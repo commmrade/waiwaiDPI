@@ -301,7 +301,11 @@ int main(int argc, char *argv[])
     }
 
     ret = 1;
-    mnl_socket_setsockopt(socket, NETLINK_NO_ENOBUFS, &ret, sizeof(ret));
+    ret = mnl_socket_setsockopt(socket, NETLINK_NO_ENOBUFS, &ret, sizeof(ret));
+    if (ret < 0) {
+        perror("mnl_socket_setsockopt");
+        return EXIT_FAILURE;
+    }
 
     Context ctx{};
     ctx.sock = socket;
