@@ -5,6 +5,7 @@
 #define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "conn_tracker.hpp"
 #include "net/consts.hpp"
+#include "net/helper.hpp"
 #include "sys/iface.hpp"
 #include "sys/nfq.hpp"
 #include <cassert>
@@ -89,44 +90,6 @@ void Connection::track_transport(const PacketView &packet)
         break;
     }
     }
-}
-
-static std::optional<int> parse_mss_opt(std::span<const std::uint8_t> tcpb)
-{
-    if (tcpb.size() <= sizeof(tcphdr)) {
-        return false;// no TCP options
-    }
-
-    constexpr static std::uint8_t MSS_OPT_KIND = 2;
-    constexpr static std::uint8_t MSS_OPT_SIZE = 4;
-
-    tcpb = tcpb.subspan(sizeof(tcphdr));
-    while (!tcpb.empty()) {
-        if (tcpb.size() < 2) {
-            return false;// not enough bytes to get KIND,LENGTH
-        }
-
-        const auto kind = static_cast<std::uint8_t>(tcpb[0]);
-        if (kind == 1) {// no-op
-            tcpb = tcpb.subspan(1);
-            continue;
-        }
-
-        const auto size = static_cast<std::uint8_t>(tcpb[1]);
-        if (kind != MSS_OPT_KIND) {
-            if (tcpb.size() < size) { return false; }
-
-            assert(size > 0);
-            tcpb = tcpb.subspan(size);// size includes kind,length + payload
-            continue;
-        }
-
-        if (size < MSS_OPT_SIZE || size > MSS_OPT_SIZE) { return false; }
-
-        return ntohs(*std::start_lifetime_as<std::uint16_t>(std::next(tcpb.data(), 2)));
-    }
-
-    return std::nullopt;
 }
 
 void Connection::track_tcp(const PacketView &packet)

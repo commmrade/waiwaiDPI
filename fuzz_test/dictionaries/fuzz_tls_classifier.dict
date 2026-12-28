@@ -1,0 +1,13 @@
+# TLS record headers
+handshake_tls10="\x16\x03\x01"
+handshake_tls12="\x16\x03\x03"
+handshake_tls13_legacy="\x16\x03\x03"
+change_cipher_spec="\x14\x03\x03"
+alert="\x15\x03\x03"
+application_data="\x17\x03\x03"
+
+# Common handshake message types and length prefixes
+client_hello="\x01"
+server_hello="\x02"
+zero_length="\x00\x00"
+short_handshake="\x01\x00\x00\x00"

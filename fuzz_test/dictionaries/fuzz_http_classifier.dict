@@ -1,0 +1,24 @@
+# HTTP request methods
+get="GET "
+head="HEAD "
+post="POST "
+put="PUT "
+delete="DELETE "
+options="OPTIONS "
+patch="PATCH "
+connect="CONNECT "
+trace="TRACE "
+
+# HTTP versions and line boundaries
+http11="HTTP/1.1"
+http10="HTTP/1.0"
+crlf="\x0d\x0a"
+header_end="\x0d\x0a\x0d\x0a"
+
+# Common headers
+host="Host: "
+user_agent="User-Agent: "
+accept="Accept: "
+content_length="Content-Length: "
+connection="Connection: "
+transfer_encoding="Transfer-Encoding: "

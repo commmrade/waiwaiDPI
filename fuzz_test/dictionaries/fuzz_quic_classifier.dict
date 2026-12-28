@@ -1,0 +1,28 @@
+# QUIC long-header packet types and versions
+initial_header="\xc0"
+initial_header_pn1="\xc1"
+initial_header_pn2="\xc2"
+initial_header_pn3="\xc3"
+version_1="\x00\x00\x00\x01"
+version_2="\x6b\x33\x43\xcf"
+version_negotiation="\x00\x00\x00\x00"
+
+# Connection ID lengths commonly used in Initial packets
+cid_len_0="\x00"
+cid_len_4="\x04"
+cid_len_8="\x08"
+cid_len_16="\x10"
+
+# QUIC varint prefixes and common small values
+varint_0="\x00"
+varint_1="\x01"
+varint_2="\x02"
+varint_4="\x04"
+varint_8="\x08"
+varint_16="\x10"
+varint_63="\x3f"
+varint_64="\x40\x40"
+
+# Common Initial header sequence fragments
+zero_token_length="\x00"
+empty_dcid_and_scid="\x00\x00"

@@ -172,36 +172,62 @@ static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const std::u
 
 PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::uint16_t network_proto)
 {
+    if (packet.empty()) {
+        throw std::runtime_error("Packet is empty");
+    }
+
     PacketView pkt;
     pkt.packet = packet;
 
     pkt.network.proto = network_proto;
 
+    auto packet_ptr = packet;
     if (network_proto == ETH_P_IP) {
-        const auto *iph = reinterpret_cast<const iphdr *>(packet.data());// NOLINT
+        if (packet_ptr.size() < sizeof(iphdr)) {
+            throw std::runtime_error("Packet is too small");
+        }
+
+        const auto *iph = reinterpret_cast<const iphdr *>(packet_ptr.data());// NOLINT
         pkt.network.hdr = iph;
 
         pkt.transport.proto = iph->protocol;
         pkt.transport.offset = iph->ihl * 4;
     } else if (network_proto == ETH_P_IPV6) {
-        const auto* iph = reinterpret_cast<const ip6_hdr*>(packet.data());
+        if (packet_ptr.size() < sizeof(ip6_hdr)) {
+            throw std::runtime_error("Packet is too small");
+        }
+
+        const auto* iph = reinterpret_cast<const ip6_hdr*>(packet_ptr.data());
         pkt.network.hdr = iph;
 
-        const auto [t_off, t_proto] = parse_ipv6(packet);
+        const auto [t_off, t_proto] = parse_ipv6(packet_ptr);
         pkt.transport.proto = t_proto;
         pkt.transport.offset = t_off;
     } else {
         throw std::runtime_error("Funny Network proto number");
     }
 
+    if (packet_ptr.size() < static_cast<std::size_t>(pkt.transport.offset)) {
+        throw std::runtime_error("Packet transport offset does not match packet length");
+    }
+    packet_ptr = packet_ptr.subspan(static_cast<std::size_t>(pkt.transport.offset));
+
     switch (pkt.transport.proto) {
     case IPPROTO_TCP: {
-        const auto *tcph = reinterpret_cast<const tcphdr *>(std::next(packet.data(), pkt.transport.offset));// NOLINT
+        if (packet_ptr.size() < sizeof(tcphdr)) {
+            throw std::runtime_error("Packet is too small to parse transport header");
+        }
+
+        const auto *tcph = reinterpret_cast<const tcphdr *>(packet_ptr.data());// NOLINT
         pkt.transport.hdr = tcph;
         break;
     }
     case IPPROTO_UDP: {
-        const auto *udph = reinterpret_cast<const udphdr *>(std::next(packet.data(), pkt.transport.offset));// NOLINT
+        if (packet_ptr.size() < sizeof(udphdr)) {
+            throw std::runtime_error("Packet is too small to parse transport header");
+        }
+
+        const auto *udph = reinterpret_cast<const udphdr *>(packet_ptr.data());// NOLINT
         pkt.transport.hdr = udph;
         break;
     }
@@ -210,9 +236,12 @@ PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::ui
     }
     }
 
-    const auto headers_len = static_cast<std::size_t>(pkt.transport.offset) + pkt.transport_hdr_len();
-    pkt.payload = std::span<const std::uint8_t>{ std::next(packet.data(), static_cast<std::ptrdiff_t>(headers_len)),
-        packet.size() - headers_len };
+    if (packet_ptr.size() < pkt.transport_hdr_len()) {
+        throw std::runtime_error("Packet length does not match transport header length");
+    }
+    packet_ptr = packet_ptr.subspan(pkt.transport_hdr_len());
+
+    pkt.payload = packet_ptr;
 
     return pkt;
 }
@@ -229,7 +258,7 @@ PacketView parse_packet_view(const Packet &packet)
     } else if (pkt.network.proto == ETH_P_IPV6) {
         pkt.network.hdr = static_cast<const ip6_hdr*>(packet.network_hdr());
     } else {
-        throw std::runtime_error("Funny network protocol");
+        throw std::runtime_error("This network protocol is not supported");
     }
 
     pkt.transport.proto = packet.transport.proto;
@@ -239,7 +268,7 @@ PacketView parse_packet_view(const Packet &packet)
     } else if (pkt.transport.proto == IPPROTO_UDP) {
         pkt.transport.hdr = static_cast<const udphdr*>(packet.transport_hdr());
     } else {
-        throw std::runtime_error("Funny transport protcol");
+        throw std::runtime_error("This transport protocol is not supported");
     }
 
     pkt.payload = packet.payload();
