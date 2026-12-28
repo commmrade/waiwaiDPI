@@ -60,6 +60,7 @@ add_executable(tests
         tcp_state_tests.cpp
         ipv6_tests.cpp
         ../src/modify/common.cpp
+        ../src/modify/common/fake.cpp
         ../src/modify/markers.cpp
         splitter_general_tests.cpp
         ../src/sys/iface.cpp

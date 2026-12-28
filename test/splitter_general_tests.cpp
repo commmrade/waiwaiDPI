@@ -221,7 +221,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Blob priority over original data", "[spli
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     ip_ttl = 5
     )toml";
@@ -262,7 +262,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Blob and original data are affected by se
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
     ip_ttl = 5
 
@@ -307,8 +307,11 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for fake blob", "[splitter_modifie
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
+
+    [[profile.1.modifiers]]
+    name = "splitter"
     seqovl = 100
 
     [[profile.1.modifiers]]
@@ -329,7 +332,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for fake blob", "[splitter_modifie
 
     std::vector<Packet> packets = conn.reasm_get();
     modifier.modify(packets, conn);
-    REQUIRE(packets.size() == 2);
+    REQUIRE(packets.size() == 3);
 
     const auto& front_pkt = packets.front();
     const auto payload = front_pkt.payload();
@@ -350,7 +353,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for original data", "[splitter_mod
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
 
     [[profile.1.modifiers]]
@@ -392,8 +395,11 @@ TEST_CASE_METHOD(SplitterTestFixture, "Seqovl for both fake and original data", 
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
+
+    [[profile.1.modifiers]]
+    name = "splitter"
     seqovl = 100
 
     [[profile.1.modifiers]]
@@ -482,7 +488,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Host check works on original data, not fa
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
 
     [[profile.1.modifiers]]
@@ -508,7 +514,7 @@ TEST_CASE_METHOD(SplitterTestFixture, "Host check works on original data, not fa
     REQUIRE(packets.size() == 3);
 }
 
-TEST_CASE_METHOD(SplitterTestFixture, "Splitter segments fake blobs larger than MSS", "[splitter_modifier][fake_blob]")
+TEST_CASE_METHOD(SplitterTestFixture, "Splitter leaves standalone fake blobs intact", "[splitter_modifier][fake_blob]")
 {
     std::vector<std::uint8_t> blob(200);
     for (std::size_t i = 0; i < blob.size(); ++i) { blob[i] = static_cast<std::uint8_t>(i); }
@@ -528,8 +534,12 @@ TEST_CASE_METHOD(SplitterTestFixture, "Splitter segments fake blobs larger than 
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "splitter"
+    name = "fake"
     fake_blob = ")toml" + hex_blob + R"toml("
+
+    [[profile.1.modifiers]]
+    name = "splitter"
+    split_at = ["hoststart"]
     )toml";
     build_tls_splitter(config);
 
@@ -544,24 +554,8 @@ TEST_CASE_METHOD(SplitterTestFixture, "Splitter segments fake blobs larger than 
     auto packets = conn->reasm_get();
     modifier.modify(packets, *conn);
 
-    std::vector<const Packet*> blob_packets;
-    for (const auto& packet : packets) {
-        if (packet.payload().size() <= 88) { blob_packets.push_back(&packet); }
-    }
-    std::ranges::sort(blob_packets, [](const Packet* lhs, const Packet* rhs) {
-        return ntohl(static_cast<const tcphdr*>(lhs->transport_hdr())->seq)
-            < ntohl(static_cast<const tcphdr*>(rhs->transport_hdr())->seq);
-    });
-
-    std::vector<std::uint8_t> reconstructed;
-    std::uint32_t expected_seq = view.get_seq().value();
-    for (const auto* packet : blob_packets) {
-        REQUIRE(packet->payload().size() <= 88); // MSS 100 minus the 12 bytes of TCP options.
-        REQUIRE(ntohl(static_cast<const tcphdr*>(packet->transport_hdr())->seq) == expected_seq);
-        expected_seq += static_cast<std::uint32_t>(packet->payload().size());
-        reconstructed.insert(reconstructed.end(), packet->payload().begin(), packet->payload().end());
-    }
-
-    REQUIRE(blob_packets.size() == 3);
-    REQUIRE(reconstructed == blob);
+    REQUIRE(std::ranges::count_if(packets, [](const Packet &packet) { return !packet.is_fake_blob; }) == 2);
+    const auto fake = std::ranges::find_if(packets, [](const Packet &packet) { return packet.is_fake_blob; });
+    REQUIRE(fake != packets.end());
+    REQUIRE(std::ranges::equal(fake->payload(), blob));
 }

@@ -6,6 +6,7 @@
 #define WAIWAIDPI_DISORDER_COMMON_HPP
 #include "../src/classify/tcp/tls_classifier.hpp"
 #include "../src/modify/tcp/disorder.hpp"
+#include "../src/modify/common/fake.hpp"
 #include "classify/classifier.hpp"
 #include "conntrack/conn_tracker.hpp"
 #include "common.hpp"
@@ -46,10 +47,16 @@ public:
 
         for (const auto& modifier_node : *modifiers) {
             auto* modifier_tbl = modifier_node.as_table();
-            auto disorder = std::make_unique<Disorder>();
-            disorder->parse_config(modifier_tbl);
-
-            modifier.add(std::move(disorder));
+            const auto name = modifier_tbl->get_as<std::string>("name");
+            if (name && name->get() == "fake") {
+                auto fake = std::make_unique<Fake>();
+                fake->parse_config(modifier_tbl);
+                modifier.add(std::move(fake));
+            } else {
+                auto disorder = std::make_unique<Disorder>();
+                disorder->parse_config(modifier_tbl);
+                modifier.add(std::move(disorder));
+            }
         }
     }
 };

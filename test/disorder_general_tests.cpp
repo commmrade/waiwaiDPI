@@ -135,8 +135,11 @@ TEST_CASE_METHOD(DisorderTestFixture, "Fake blob is not reversed", "[disorder_mo
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
+
+    [[profile.1.modifiers]]
+    name = "disorder"
     )toml";
     build_disorder(config);
 
@@ -180,8 +183,11 @@ TEST_CASE_METHOD(DisorderTestFixture, "Host check works on original data, not fa
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "fake"
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
+
+    [[profile.1.modifiers]]
+    name = "disorder"
 
     [[profile.1.modifiers]]
     name = "disorder"
@@ -221,7 +227,7 @@ TEST_CASE_METHOD(DisorderTestFixture, "Host check works on original data, not fa
     REQUIRE(packets.size() == 5);
 }
 
-TEST_CASE_METHOD(DisorderTestFixture, "Disorder segments fake blobs larger than MSS", "[disorder_modifier][fake_blob]")
+TEST_CASE_METHOD(DisorderTestFixture, "Disorder leaves standalone fake blobs intact", "[disorder_modifier][fake_blob]")
 {
     std::vector<std::uint8_t> blob(200);
     for (std::size_t i = 0; i < blob.size(); ++i) { blob[i] = static_cast<std::uint8_t>(i); }
@@ -241,8 +247,12 @@ TEST_CASE_METHOD(DisorderTestFixture, "Disorder segments fake blobs larger than 
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "fake"
     fake_blob = ")toml" + hex_blob + R"toml("
+
+    [[profile.1.modifiers]]
+    name = "disorder"
+    split_at = ["hoststart"]
     )toml";
     build_disorder(config);
 
@@ -257,24 +267,8 @@ TEST_CASE_METHOD(DisorderTestFixture, "Disorder segments fake blobs larger than 
     auto packets = conn->reasm_get();
     modifier.modify(packets, *conn);
 
-    std::vector<const Packet*> blob_packets;
-    for (const auto& packet : packets) {
-        if (packet.payload().size() <= 88) { blob_packets.push_back(&packet); }
-    }
-    std::ranges::sort(blob_packets, [](const Packet* lhs, const Packet* rhs) {
-        return ntohl(static_cast<const tcphdr*>(lhs->transport_hdr())->seq)
-            < ntohl(static_cast<const tcphdr*>(rhs->transport_hdr())->seq);
-    });
-
-    std::vector<std::uint8_t> reconstructed;
-    std::uint32_t expected_seq = view.get_seq().value();
-    for (const auto* packet : blob_packets) {
-        REQUIRE(packet->payload().size() <= 88); // MSS 100 minus the 12 bytes of TCP options.
-        REQUIRE(ntohl(static_cast<const tcphdr*>(packet->transport_hdr())->seq) == expected_seq);
-        expected_seq += static_cast<std::uint32_t>(packet->payload().size());
-        reconstructed.insert(reconstructed.end(), packet->payload().begin(), packet->payload().end());
-    }
-
-    REQUIRE(blob_packets.size() == 3);
-    REQUIRE(reconstructed == blob);
+    REQUIRE(std::ranges::count_if(packets, [](const Packet &packet) { return !packet.is_fake_blob; }) == 2);
+    const auto fake = std::ranges::find_if(packets, [](const Packet &packet) { return packet.is_fake_blob; });
+    REQUIRE(fake != packets.end());
+    REQUIRE(std::ranges::equal(fake->payload(), blob));
 }

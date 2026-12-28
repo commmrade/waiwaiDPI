@@ -180,8 +180,7 @@ void NfTables::add_mark(const int mark)
         }
 
 
-        auto mark_nft = static_cast<std::uint32_t>(mark);
-        mark_nft = htonl(mark_nft);
+        const auto mark_nft = static_cast<std::uint32_t>(mark);
         nftnl_expr_set_u32(cmp_expr, NFTNL_EXPR_CMP_SREG, NFT_REG_1);
         nftnl_expr_set_u32(cmp_expr, NFTNL_EXPR_CMP_OP, NFT_CMP_EQ);
         nftnl_expr_set(cmp_expr, NFTNL_EXPR_CMP_DATA, &mark_nft, sizeof(mark_nft));

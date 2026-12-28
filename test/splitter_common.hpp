@@ -7,6 +7,7 @@
 
 #include "../src/classify/tcp/http_classifier.hpp"
 #include "../src/modify/tcp/splitter.hpp"
+#include "../src/modify/common/fake.hpp"
 #include "classify/tcp/tls_classifier.hpp"
 #include "common.hpp"
 #include "fixture_blobs.hpp"
@@ -50,10 +51,16 @@ public:
 
         for (const auto& modifier_node : *modifiers) {
             auto* modifier_tbl = modifier_node.as_table();
-            auto splitter = std::make_unique<Splitter>();
-            splitter->parse_config(modifier_tbl);
-
-            modifier.add(std::move(splitter));
+            const auto name = modifier_tbl->get_as<std::string>("name");
+            if (name && name->get() == "fake") {
+                auto fake = std::make_unique<Fake>();
+                fake->parse_config(modifier_tbl);
+                modifier.add(std::move(fake));
+            } else {
+                auto splitter = std::make_unique<Splitter>();
+                splitter->parse_config(modifier_tbl);
+                modifier.add(std::move(splitter));
+            }
         }
     }
 
@@ -67,10 +74,16 @@ public:
 
         for (const auto& modifier_node : *modifiers) {
             auto* modifier_tbl = modifier_node.as_table();
-            auto splitter = std::make_unique<Splitter>();
-            splitter->parse_config(modifier_tbl);
-
-            modifier.add(std::move(splitter));
+            const auto name = modifier_tbl->get_as<std::string>("name");
+            if (name && name->get() == "fake") {
+                auto fake = std::make_unique<Fake>();
+                fake->parse_config(modifier_tbl);
+                modifier.add(std::move(fake));
+            } else {
+                auto splitter = std::make_unique<Splitter>();
+                splitter->parse_config(modifier_tbl);
+                modifier.add(std::move(splitter));
+            }
         }
     }
 };

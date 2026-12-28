@@ -5,9 +5,19 @@ protocol = "tcp"
 [[profile.2.classifiers]]
 name = "tls_handshake_classifier"
 
+#[[profile.2.modifiers]]
+#name = "hostfakesplit"
+#tcp_md5 = true
+#repeats = 20
+#tl_charset = "symbols"
+#tl_suffix = ".cock"
+
 [[profile.2.modifiers]]
-name = "hostfakesplit"
-tcp_md5 = true
-repeats = 20
-tl_charset = "symbols"
-tl_suffix = ".cock"
+name = "fake"
+fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+badcksum = true
+repeats = 5
+
+[[profile.2.modifiers]]
+name = "splitter"
+split_at = ["hostmid"]

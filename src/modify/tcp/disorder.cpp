@@ -216,26 +216,7 @@ void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
 
 void Disorder::modify(std::vector<Packet> &packets, ModifyContext &ctx)
 {
-    if (args_.fake_blob.has_value()) {
-        const auto front_view = parse_packet_view(packets.front());
-
-        const auto mss = tcp_payload_mss(packets.front(), static_cast<std::size_t>(ctx.conn.get().get_mss()));
-
-        auto blob_packets = segmentize(args_.fake_blob.value(), mss, packets.front(), front_view.get_seq().value());
-        for (auto& pkt : blob_packets) {
-            pkt.action.action = PacketAction::Action::SEND;
-            pkt.action.packet_id = 0;
-            pkt.is_fake_blob = true;
-        }
-
-        process_fake(blob_packets, ctx);
-
-        packets.insert(packets.begin(),
-            std::make_move_iterator(blob_packets.begin()),
-            std::make_move_iterator(blob_packets.end()));
-    } else {
-        process_orig(packets, ctx);
-    }
+    process_orig(packets, ctx);
 
     auto reversible = std::ranges::views::filter(packets, [handle_fake = false](const Packet &packet) {
         return (handle_fake && packet.is_fake_blob) || (!handle_fake && !packet.is_fake_blob);
@@ -267,14 +248,6 @@ void Disorder::parse_config(const toml::table *table)
             }
             args_.splits.push_back(std::move(new_split));
         }
-    }
-
-    const auto *blob_node = table->get("fake_blob");
-    if (blob_node != nullptr) {
-        if (!blob_node->is_string()) { throw std::runtime_error("fake_blob must be a string"); }
-
-        auto buf = parse_blob(blob_node->as_string()->get());
-        args_.fake_blob.emplace(std::move(buf));
     }
 
     const auto *cksum_node = table->get("badcksum");

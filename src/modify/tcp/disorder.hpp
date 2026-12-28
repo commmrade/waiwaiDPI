@@ -15,7 +15,6 @@ class Disorder : public IModifier
     struct
     {
         std::vector<Position> splits;
-        std::optional<std::vector<std::uint8_t>> fake_blob;
         bool badcksum{ false };
         std::optional<int> seq_offset;
         std::optional<int> ts_offset;
