@@ -6,4 +6,14 @@ protocol = "tcp"
 name = "tls_handshake_classifier"
 
 [[profile.2.modifiers]]
+name = "fake"
+fake_blob = "/home/klewy/Downloads/tls_clienthello_www_google_com.bin"
+tcp_md5 = true
+repeats = 5
+
+[[profile.2.modifiers]]
+name = "splitter"
+split_at = ["hostmid"]
+
+[[profile.2.modifiers]]
 name = "disorder"

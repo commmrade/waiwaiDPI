@@ -2,7 +2,6 @@
 // Created by klewy on 9/24/26.
 //
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "split.hpp"
 #include "modify/markers.hpp"
 #include "net/checksum.hpp"

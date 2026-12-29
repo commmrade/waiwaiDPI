@@ -2,7 +2,6 @@
 // Created by klewy on 8/31/26.
 //
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "modifier.hpp"
 #include "common.hpp"
 #include <algorithm>

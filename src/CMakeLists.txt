@@ -91,6 +91,10 @@ if(waiwaiDPI_ENABLE_IPTABLES)
     target_compile_definitions(main PRIVATE WAIWAIDPI_ENABLE_IPTABLES)
 endif()
 
+target_compile_definitions(main PRIVATE
+        $<IF:$<CONFIG:Debug>,SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE,SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_INFO>
+)
+
 waiwaiDPI_configure_linker(main)
 
 target_include_directories(main PRIVATE "${CMAKE_BINARY_DIR}/configured_files/include" "${CMAKE_SOURCE_DIR}/src")

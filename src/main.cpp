@@ -20,7 +20,6 @@
 #include <netinet/ip.h>
 #include <print>
 #include <toml++/toml.hpp>
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include <spdlog/spdlog.h>
 
 struct Context

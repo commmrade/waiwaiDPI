@@ -5,7 +5,6 @@
 #ifndef WAIWAIDPI_COMMON_HPP
 #define WAIWAIDPI_COMMON_HPP
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "net/packet_view.hpp"
 #include "net/protocol.hpp"
 #include "net/quic.hpp"

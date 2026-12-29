@@ -2,10 +2,9 @@
 # Делает N HTTPS-запросов к каждому домену и выводит статистику.
 
 allowed_hosts=(
-    "patriotvepen.me"
-    "soundcloud.com"
-    "linkedin.com"
-    "instagram.com"
+    "yahoo.com"
+    "yandex.ru"
+    "chatgpt.com"
 )
 
 N=${N:-50}            # число запросов на домен

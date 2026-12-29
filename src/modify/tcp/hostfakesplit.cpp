@@ -2,7 +2,6 @@
 // Created by klewy on 12/20/26.
 //
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "hostfakesplit.hpp"
 
 #include "modify/fooling.hpp"

@@ -2,7 +2,6 @@
 // Created by klewy on 10/12/26.
 //
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "modify/tcp/disorder.hpp"
 #include "../common.hpp"
 #include "../split.hpp"

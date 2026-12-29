@@ -2,7 +2,6 @@
 // Created by klewy on 8/10/26.
 //
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "conn_tracker.hpp"
 #include "net/consts.hpp"
 #include "net/helper.hpp"

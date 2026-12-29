@@ -5,7 +5,6 @@
 #ifndef WAIWAIDPI_FOOLINGS_HPP
 #define WAIWAIDPI_FOOLINGS_HPP
 
-#define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_TRACE
 #include "net/checksum.hpp"
 #include "net/packet_view.hpp"
 #include "spdlog/spdlog.h"
