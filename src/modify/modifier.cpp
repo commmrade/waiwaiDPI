@@ -11,11 +11,18 @@
 
 bool Modifier::filter(const std::vector<Packet> &packets, std::span<const std::uint8_t> full_payload, const Markers &markers)
 {
-    // if (ips_.has_value()) {
-        // if (!std::ranges::contains(ips_.value(), packets.front().network_hdr()->saddr)) { return false; }
-    // }
+    if (ips_.has_value()) {
+        IpAddr d_addr{};
+        if (packets.front().network.proto == ETH_P_IP) {
+            d_addr = IpAddr::from_v4(static_cast<const iphdr*>(packets.front().network_hdr())->daddr);
+        } else {
+            d_addr = IpAddr::from_v6(static_cast<const ip6_hdr*>(packets.front().network_hdr())->ip6_dst.s6_addr);
+        }
+
+        if (!std::ranges::contains(ips_.value(), d_addr)) { return false; }
+    }
     if (hosts_.has_value()) {
-        if (!markers.hoststart.has_value() || !markers.hostend.has_value()) { return true; }
+        if (!markers.hoststart.has_value() || !markers.hostend.has_value()) { return false; }
 
         const auto host_len = static_cast<std::size_t>(markers.hostend.value() - markers.hoststart.value());
         const std::string_view host{reinterpret_cast<const char*>(full_payload.data()), host_len};

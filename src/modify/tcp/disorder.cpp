@@ -150,19 +150,6 @@ void Disorder::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
     auto filtered_packets =
         std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
-    if (!args_.splits.empty()) {
-        for (const auto &split_pos : args_.splits) {
-            auto split_view =
-                std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
-
-            auto res = split::split(split_view, split_pos, ctx.markers, ctx.conn.get().payload_proto());
-            if (!res) {
-                SPDLOG_WARN(
-                    "Wasn't able to split packet at {}:{}, because: {}", split_pos.arg, split_pos.offset, res.error());
-            }
-        }
-    }
-
     if (args_.seq_offset.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
             fooling::sequence_offset(filtered_packets, args_.seq_offset.value());
@@ -230,24 +217,6 @@ bool Disorder::matches([[maybe_unused]] const std::vector<Packet> &packets, cons
 
 void Disorder::parse_config(const toml::table *table)
 {
-    const auto *split_node = table->get("split_at");
-    if (split_node != nullptr) {
-        if (!split_node->is_array()) {
-            throw std::runtime_error(std::format("split_at must be an array for '{}'", Disorder::name()));
-        }
-
-        for (const auto &node : *split_node->as_array()) {
-            Position new_split{};
-            if (node.is_number()) {
-                new_split.offset = static_cast<std::size_t>(node.as_integer()->get());
-            } else {
-                const auto split_str = node.as_string()->get();
-                new_split = parse_position(split_str);
-            }
-            args_.splits.push_back(std::move(new_split));
-        }
-    }
-
     const auto *cksum_node = table->get("badcksum");
     if (cksum_node != nullptr) {
         if (!cksum_node->is_boolean()) { throw std::runtime_error("badcksum must be a bool"); }

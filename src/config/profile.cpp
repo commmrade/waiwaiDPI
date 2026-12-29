@@ -117,22 +117,31 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
 
         const auto* const allowed_ips_node = profile.second.as_table()->get("allowed_ips");
         if (allowed_ips_node != nullptr) {
-            std::unordered_set<std::uint32_t> allowed_ips;
+
             if (!allowed_ips_node->is_array()) { throw std::runtime_error("allowed_ips must be an array"); }
 
             const auto *ips_array = allowed_ips_node->as_array();
-            auto& ips = allowed_ips;
-            ips.reserve(ips_array->size());
+            std::unordered_set<IpAddr> allowed_ips;
+            allowed_ips.reserve(ips_array->size());
 
             for (const auto &node : *ips_array) {
                 if (!node.is_string()) { throw std::runtime_error("All ips must be strings"); }
 
                 const auto addr_str = node.as_string()->get();
-                std::uint32_t addr = 0;
-                int ret = inet_pton(AF_INET, addr_str.data(), &addr);
-                if (ret != 1) { throw std::runtime_error(std::format("Could not convert address '{}'", addr_str)); }
 
-                ips.insert(addr);
+                if (!addr_str.contains(':')) { // ipv4
+                    in_addr addr{};
+                    const int ret = inet_pton(AF_INET, addr_str.data(), &addr);
+                    if (ret != 1) { throw std::runtime_error(std::format("Could not convert address '{}'", addr_str)); }
+                    allowed_ips.insert(IpAddr::from_v4(addr.s_addr));
+                } else { // ipv6
+                    in6_addr addr{};
+                    const int ret = inet_pton(AF_INET6, addr_str.data(), &addr);
+                    if (ret != 1) {
+                        throw std::runtime_error(std::format("Could not convert address '{}'", addr_str));
+                    }
+                    allowed_ips.insert(IpAddr::from_v6(addr.s6_addr));
+                }
             }
 
             iter->second.modifier.set_allowed_ips(allowed_ips);

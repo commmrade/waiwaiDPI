@@ -14,7 +14,6 @@ class Disorder : public IModifier
     // arguments
     struct
     {
-        std::vector<Position> splits;
         bool badcksum{ false };
         std::optional<int> seq_offset;
         std::optional<int> ts_offset;
