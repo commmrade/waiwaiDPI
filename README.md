@@ -48,9 +48,9 @@ Press `Ctrl-C` to stop. The configuration is organized into profiles keyed by tr
 
 ## Documentation
 
-This README covers the project at a glance and running an existing executable. More focused guides will live alongside it as they are written:
+This README covers the project at a glance and running an existing executable. The build process is documented separately, and more focused guides will live alongside these files as they are written:
 
-- [Building](building.md) — prerequisites and build steps.
+- [Building](README_build.md) — prerequisites, CMake options, presets, tests, and packaging.
 - [Architecture](architecture.md) — packet flow and major components.
 - [Configuration](configuration.md) — profile format and options.
 - [Modifiers](modifiers.md) — modifier behavior and parameters.
