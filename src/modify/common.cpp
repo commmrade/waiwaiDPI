@@ -6,8 +6,10 @@
 #include "net/checksum.hpp"
 #include <cassert>
 
-std::vector<Packet>
-    segmentize(std::span<const std::uint8_t> full_payload, unsigned long mss, const Packet &orig_packet, unsigned start_seq)
+std::vector<Packet> segmentize(std::span<const std::uint8_t> full_payload,
+    unsigned long mss,
+    const Packet &orig_packet,
+    unsigned start_seq)
 {
     auto packet_view = parse_packet_view(orig_packet);
     std::span<const std::uint8_t> payload{ full_payload };

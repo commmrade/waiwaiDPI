@@ -2,10 +2,10 @@
 // Created by klewy on 9/21/26.
 //
 
+#include "sys/firewall/iptables.hpp"
 #include "conntrack/conn_tracker.hpp"
 #include <cstring>
 #include <print>
-#include "sys/firewall/iptables.hpp"
 
 void IpTables::exec(const std::string_view rule, const std::string_view family)
 {
@@ -111,6 +111,4 @@ void IpTables::add_filter(const std::uint8_t ts_proto,
         family_);
 }
 void IpTables::add_mark(const int mark)
-{
-    IpTables::rule_add(std::format("-A WAIWAIDPI -m mark --mark {} -j ACCEPT", mark), family_);
-}
+{ IpTables::rule_add(std::format("-A WAIWAIDPI -m mark --mark {} -j ACCEPT", mark), family_); }

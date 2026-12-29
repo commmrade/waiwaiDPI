@@ -5,33 +5,34 @@
 #ifndef WAIWAIDPI_IP_HPP
 #define WAIWAIDPI_IP_HPP
 
-#include <cstdint>
 #include <array>
+#include <cstdint>
 #include <cstring>
 
 struct IpAddr
 {
     std::array<std::uint8_t, 16> bytes{};
 
-    static IpAddr from_v4(std::uint32_t addr) {
+    static IpAddr from_v4(std::uint32_t addr)
+    {
         IpAddr a{};
         a.bytes[10] = a.bytes[11] = 0xff;
         std::memcpy(&a.bytes[12], &addr, 4);
         return a;
     }
-    static IpAddr from_v6(const std::uint8_t* p) {
+    static IpAddr from_v6(const std::uint8_t *p)
+    {
         IpAddr a{};
         std::memcpy(a.bytes.data(), p, 16);
         return a;
     }
-    bool operator==(const IpAddr&) const = default;
+    bool operator==(const IpAddr &) const = default;
 };
 
 namespace std {
-template<>
-struct std::hash<IpAddr>
+template<> struct std::hash<IpAddr>
 {
-    std::size_t operator()(const IpAddr& a) const noexcept
+    std::size_t operator()(const IpAddr &a) const noexcept
     {
         const auto w = std::bit_cast<std::array<std::uint64_t, 2>>(a.bytes);
         return static_cast<std::size_t>(mix(mix(w[0]) ^ w[1]));
@@ -47,6 +48,6 @@ private:
         return x ^ (x >> 31);
     }
 };
-}
+}// namespace std
 
 #endif// WAIWAIDPI_IP_HPP

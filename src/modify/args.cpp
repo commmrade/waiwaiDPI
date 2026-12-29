@@ -67,7 +67,7 @@ std::vector<std::uint8_t> parse_blob(const std::string_view &str)
             throw std::runtime_error(std::format("Blob at filepath '{}' does not exist", str));
         }
 
-        auto* file = std::fopen(str.data(), "rb");
+        auto *file = std::fopen(str.data(), "rb");
         if (!file) { throw std::runtime_error(std::format("Could not open file '{}'", str)); }
         int ret = std::fseek(file, 0U, SEEK_END);
         if (ret < 0) { throw std::runtime_error(std::strerror(errno)); }

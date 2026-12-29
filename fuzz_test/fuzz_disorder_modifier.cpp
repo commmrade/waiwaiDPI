@@ -7,10 +7,7 @@
 #include <toml++/toml.hpp>
 #include <vector>
 
-int Connection::get_mss() const
-{
-    return 1460;
-}
+int Connection::get_mss() const { return 1460; }
 
 namespace {
 Packet make_tcp_packet(std::span<const std::uint8_t> payload)
@@ -33,7 +30,7 @@ Packet make_tcp_packet(std::span<const std::uint8_t> payload)
     std::ranges::copy(payload, bytes.begin() + sizeof(iphdr) + sizeof(tcphdr));
     return create_packet(parse_packet_view(bytes, ETH_P_IP));
 }
-}
+}// namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, const std::size_t size)
 {

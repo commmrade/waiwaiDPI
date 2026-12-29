@@ -60,10 +60,7 @@ void Connection::set_mss(const int mss)
 }
 void Connection::reasm_reset() { reasm_.reset(); }
 
-void Connection::reasm_insert(const PacketView &pkt)
-{
-    reasm_.insert(pkt);
-}
+void Connection::reasm_insert(const PacketView &pkt) { reasm_.insert(pkt); }
 
 void Connection::track(const PacketView &packet)
 {
@@ -165,7 +162,7 @@ int ConnTracker::timeout_for_tcp_state(const Connection::Tcp::TcpState state)
     }
 }
 
-Connection* ConnTracker::get_conn(const FlowKey& key)
+Connection *ConnTracker::get_conn(const FlowKey &key)
 {
     auto conn_iter = conns_.find(key);
     if (conn_iter == conns_.end()) {

@@ -49,4 +49,4 @@ bool timestamp_val_offset(Packet &packet, const int offset)
 
     return true;
 }
-} // namespace fooling
+}// namespace fooling

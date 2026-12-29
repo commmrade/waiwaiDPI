@@ -35,9 +35,7 @@ void fuzz_hostfakesplit(const std::span<const std::uint8_t> input, const L7Proto
     if (payload.empty()) { payload.push_back('a'); }
 
     toml::table config;
-    if (!input.empty()) {
-        config.insert("repeats", static_cast<std::int64_t>(1 + (input.front() % 2)));
-    }
+    if (!input.empty()) { config.insert("repeats", static_cast<std::int64_t>(1 + (input.front() % 2))); }
 
     HostFakeSplit modifier;
     modifier.parse_config(&config);
@@ -54,7 +52,7 @@ void fuzz_hostfakesplit(const std::span<const std::uint8_t> input, const L7Proto
     ModifyContext ctx{ .full_payload = payload, .markers = markers, .conn = conn };
     modifier.modify(packets, ctx);
 }
-}
+}// namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, const std::size_t size)
 {

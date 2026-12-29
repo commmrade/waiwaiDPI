@@ -11,13 +11,10 @@
 
 void Fake::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
 {
-    auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-       return packet.is_fake_blob;
-   });
+    auto filtered_packets =
+        std::ranges::views::filter(packets, [](const Packet &packet) { return packet.is_fake_blob; });
 
-    if (args_.ip_ttl.has_value()) {
-        fooling::ip_ttl(filtered_packets, args_.ip_ttl.value());
-    }
+    if (args_.ip_ttl.has_value()) { fooling::ip_ttl(filtered_packets, args_.ip_ttl.value()); }
 
     if (args_.ts_offset.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -35,17 +32,13 @@ void Fake::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.badcksum) {
-        fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto());
-    }
+    if (args_.badcksum) { fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto()); }
 
     if (args_.tcp_md5) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
             fooling::tcp_md5(filtered_packets);
 
-            for (auto& packet : packets) {
-                calc_packet_checksum(packet);
-            }
+            for (auto &packet : packets) { calc_packet_checksum(packet); }
         } else {
             SPDLOG_ERROR("TCP MD5 is used only for TCP");
         }
@@ -75,15 +68,11 @@ void Fake::modify(std::vector<Packet> &packets, ModifyContext &ctx)
         packets.begin(), std::make_move_iterator(blob_packets.begin()), std::make_move_iterator(blob_packets.end()));
 }
 bool Fake::matches([[maybe_unused]] const std::vector<Packet> &packets, [[maybe_unused]] const Connection &conn) const
-{
-    return true;
-}
+{ return true; }
 void Fake::parse_config(const toml::table *table)
 {
     const auto *blob_node = table->get("fake_blob");
-    if (blob_node == nullptr) {
-        throw std::runtime_error("Fake modifier must have a fake_blob argument");
-    }
+    if (blob_node == nullptr) { throw std::runtime_error("Fake modifier must have a fake_blob argument"); }
 
     if (!blob_node->is_string()) { throw std::runtime_error("fake_blob must be a string"); }
     auto buf = parse_blob(blob_node->as_string()->get());
@@ -119,20 +108,16 @@ void Fake::parse_config(const toml::table *table)
         args_.ip_ttl.emplace(ip_ttl_node->as_integer()->get());
     }
 
-    const auto* repeats_node = table->get("repeats");
+    const auto *repeats_node = table->get("repeats");
     if (repeats_node != nullptr) {
-        if (!repeats_node->is_number()) {
-            throw std::runtime_error("'repeats' must be a number");
-        }
+        if (!repeats_node->is_number()) { throw std::runtime_error("'repeats' must be a number"); }
 
         args_.repeats.emplace(repeats_node->as_integer()->get());
     }
 
-    const auto* tcp_md5_node = table->get("tcp_md5");
+    const auto *tcp_md5_node = table->get("tcp_md5");
     if (tcp_md5_node != nullptr) {
-        if (!tcp_md5_node->is_boolean()) {
-            throw std::runtime_error("tcp_md5 must be a boolean");
-        }
+        if (!tcp_md5_node->is_boolean()) { throw std::runtime_error("tcp_md5 must be a boolean"); }
 
         args_.tcp_md5 = tcp_md5_node->as_boolean()->get();
     }

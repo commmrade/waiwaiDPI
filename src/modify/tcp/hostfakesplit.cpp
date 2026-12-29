@@ -141,8 +141,9 @@ void HostFakeSplit::modify(std::vector<Packet> &packets, ModifyContext &ctx)
     const std::string_view real_host{ reinterpret_cast<const char *>(std::next(ctx.full_payload.data(),
                                           static_cast<std::ptrdiff_t>(ctx.markers.hoststart.value()))),
         ctx.markers.hostend.value() - ctx.markers.hoststart.value() };
-    const auto fake_host =
-        generate_hostname(real_host, { .charset = args_.tl_charset.value_or("abcdefghijklmnopqrstuvwxyz"), .suffix = args_.tl_suffix.value_or(std::string{}) });
+    const auto fake_host = generate_hostname(real_host,
+        { .charset = args_.tl_charset.value_or("abcdefghijklmnopqrstuvwxyz"),
+            .suffix = args_.tl_suffix.value_or(std::string{}) });
 
     const PacketView view = parse_packet_view(*iter);
     auto fake_packet = create_packet_from(view,

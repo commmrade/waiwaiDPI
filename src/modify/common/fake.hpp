@@ -13,14 +13,15 @@ class Fake : public IModifier
     {
         std::vector<std::uint8_t> fake_blob;
         std::optional<std::uint8_t> ip_ttl;
-        bool badcksum{false};
-        bool tcp_md5{false};
+        bool badcksum{ false };
+        bool tcp_md5{ false };
         std::optional<int> seq_offset;
         std::optional<int> ts_offset;
         std::optional<int> repeats;
     } args_;
 
     void process_fake(std::vector<Packet> &packets, ModifyContext &ctx);
+
 public:
     void modify(std::vector<Packet> &packets, ModifyContext &ctx) override;
     [[nodiscard]] bool matches(const std::vector<Packet> &packets, const Connection &conn) const override;

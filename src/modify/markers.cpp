@@ -11,7 +11,7 @@ std::expected<Markers, std::string> find_markers_http(std::span<const std::uint8
 {
     Markers ret;
 
-    const std::string_view payload_str{ reinterpret_cast<const char*>(payload.data()), payload.size() };
+    const std::string_view payload_str{ reinterpret_cast<const char *>(payload.data()), payload.size() };
 
     constexpr std::string_view HOST_HEADER_NAME = "Host:";
     const auto host_subrange = std::ranges::search(payload_str, HOST_HEADER_NAME, [](const auto ch1, const auto ch2) {
@@ -22,7 +22,9 @@ std::expected<Markers, std::string> find_markers_http(std::span<const std::uint8
     const auto host_end = payload_str.find("\r\n", static_cast<std::size_t>(host_pos));
     if (host_end == std::string::npos) { return std::unexpected{ "Kinda malformed http request" }; }
 
-    std::string_view const host{ std::next(payload_str.begin(),  static_cast<std::ptrdiff_t>(static_cast<std::size_t>(host_pos) + HOST_HEADER_NAME.size() + 1)),
+    std::string_view const host{ std::next(payload_str.begin(),
+                                     static_cast<std::ptrdiff_t>(
+                                         static_cast<std::size_t>(host_pos) + HOST_HEADER_NAME.size() + 1)),
         std::next(payload_str.begin(), static_cast<std::ptrdiff_t>(host_end)) };
     ret.hoststart.emplace(std::distance(payload_str.data(), host.data()));
     ret.hostend.emplace(ret.hoststart.value() + host.size());
@@ -39,7 +41,7 @@ std::expected<Markers, std::string> find_markers_tls(std::span<const std::uint8_
     constexpr auto tls_handshake_record = 0x16;
     const auto initial = payload;
 
-    if (payload.front() == 0x16) { // it is a record header
+    if (payload.front() == 0x16) {// it is a record header
         payload = payload.subspan(5);
     }
 
@@ -92,9 +94,7 @@ std::expected<Markers, std::string> find_markers_tls(std::span<const std::uint8_
         constexpr auto ext_sni_type = 0x00;
         if (ext_type != ext_sni_type) {
 
-            if (!safe_subspan(payload, sizeof(ext_len) + ext_len)) {
-                return std::unexpected{ "malformed tls" };
-            }
+            if (!safe_subspan(payload, sizeof(ext_len) + ext_len)) { return std::unexpected{ "malformed tls" }; }
             continue;
         }
 
@@ -120,7 +120,7 @@ std::expected<Markers, std::string> find_markers_tls(std::span<const std::uint8_
         if (payload.size() < sizeof(hostname_len) + hostname_len) { return std::unexpected{ "malformed tls" }; }
 
         const auto hoststart =
-            static_cast<std::size_t>(std::distance(initial.data(), payload.data() + sizeof(hostname_len))); //NOLINT
+            static_cast<std::size_t>(std::distance(initial.data(), payload.data() + sizeof(hostname_len)));// NOLINT
         ret.hoststart.emplace(hoststart);
         ret.hostend.emplace(hoststart + hostname_len);
         ret.hostmid.emplace(hoststart + hostname_len / 2);

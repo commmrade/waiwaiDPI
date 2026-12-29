@@ -4,11 +4,11 @@
 
 #ifndef WAIWAIDPI_CONN_TRACKER_HPP
 #define WAIWAIDPI_CONN_TRACKER_HPP
+#include "net/ip.hpp"
 #include "net/packet_view.hpp"
 #include "net/protocol.hpp"
 #include "reassembler.hpp"
 #include "util/hash.hpp"
-#include "net/ip.hpp"
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -31,7 +31,7 @@ public:
         // helpers
         std::uint32_t expected_seq{};
 
-        int mss{536}; // According to RFC xxxx, TCP Default MSS is 536 bytes (for ip)
+        int mss{ 536 };// According to RFC xxxx, TCP Default MSS is 536 bytes (for ip)
     };
     struct Udp
     {
@@ -63,15 +63,9 @@ public:
     void track(const PacketView &packet);
     void track_transport(const PacketView &packet);
 
-    void set_source_addr(const IpAddr& addr)
-    {
-        saddr_ = addr;
-    }
+    void set_source_addr(const IpAddr &addr) { saddr_ = addr; }
 
-    static constexpr auto MAX_REASM_SEGMENTS()
-    {
-        return 10;
-    }
+    static constexpr auto MAX_REASM_SEGMENTS() { return 10; }
 
     [[nodiscard]] std::uint8_t get_l4_proto() const { return l4_proto_; }
     [[nodiscard]] const Tcp &get_l4_tcp() const { return std::get<1>(l4_state_); }
@@ -83,7 +77,7 @@ public:
 
 
     void reasm_reset();
-    void reasm_insert(const PacketView& pkt);
+    void reasm_insert(const PacketView &pkt);
     [[nodiscard]] const std::vector<Packet> &reasm_get() const { return reasm_.get(); }
 
 
@@ -95,9 +89,7 @@ public:
 
     [[nodiscard]] auto get_last_packet_time() const { return last_packet_time_; }
     void update_last_packet_time(const std::chrono::time_point<std::chrono::system_clock> time)
-    {
-        last_packet_time_ = time;
-    }
+    { last_packet_time_ = time; }
 
     [[nodiscard]] L7Proto payload_proto() const { return payload_proto_; }
     void set_payload_proto(const L7Proto proto) { payload_proto_ = proto; }
@@ -107,7 +99,6 @@ public:
 };
 
 
-
 struct FlowKey
 {
     std::uint16_t net_proto;
@@ -115,11 +106,12 @@ struct FlowKey
     std::uint16_t sport{}, dport{};
     std::uint8_t ts_proto;
 
-    bool operator==(const FlowKey&) const = default;
+    bool operator==(const FlowKey &) const = default;
 };
 
-struct FlowKeyHash {
-    std::size_t operator()(const FlowKey& k) const noexcept
+struct FlowKeyHash
+{
+    std::size_t operator()(const FlowKey &k) const noexcept
     {
         std::size_t seed = 0;
         hash_addr(seed, k.src);
@@ -132,7 +124,7 @@ struct FlowKeyHash {
     }
 
 private:
-    static void hash_addr(std::size_t& seed, const IpAddr& a) noexcept
+    static void hash_addr(std::size_t &seed, const IpAddr &a) noexcept
     {
         std::array<std::uint64_t, 2> w{};
         std::memcpy(w.data(), a.bytes.data(), 16);
@@ -148,15 +140,13 @@ private:
 
     // TODO: make it per conn.
     static int timeout_for_tcp_state(const Connection::Tcp::TcpState state);
+
 public:
-    void clear_dead_connections(mnl_socket* sock, const std::uint32_t queue_num);
+    void clear_dead_connections(mnl_socket *sock, const std::uint32_t queue_num);
 
-    Connection* get_conn(const FlowKey& key);
+    Connection *get_conn(const FlowKey &key);
 
-    std::size_t count() const
-    {
-        return conns_.size();
-    }
+    std::size_t count() const { return conns_.size(); }
 };
 
 #endif// WAIWAIDPI_CONN_TRACKER_HPP

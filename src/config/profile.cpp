@@ -3,27 +3,25 @@
 //
 
 #include "profile.hpp"
-#include "modify/common/fake.hpp"
 #include "classify/tcp/http_classifier.hpp"
 #include "classify/tcp/tls_classifier.hpp"
 #include "classify/udp/quic_classifier.hpp"
+#include "modify/common/fake.hpp"
 #include "modify/tcp/disorder.hpp"
-#include "modify/tcp/splitter.hpp"
 #include "modify/tcp/hostfakesplit.hpp"
+#include "modify/tcp/splitter.hpp"
 #include <arpa/inet.h>
 
 #define LIST_CLASSIFIER_TYPES TlsHandshakeClassifier, HttpClassifier, QuicClassifier
 #define LIST_MODIFIER_TYPES Splitter, Disorder, Fake, HostFakeSplit
 
-template<typename ... Ts>
+template<typename... Ts>
 std::unique_ptr<PayloadClassifier> create_classifier_impl(const std::string_view name, const int transport_proto)
 {
     std::unique_ptr<PayloadClassifier> ret;
 
     auto try_one = [&]<typename T> {
-        if (ret || name != T::name()) {
-            return;
-        }
+        if (ret || name != T::name()) { return; }
         if (transport_proto != T::transport_protocol()) {
             throw std::runtime_error(std::format("{} protocol is not supported for {}", transport_proto, name));
         }
@@ -35,30 +33,28 @@ std::unique_ptr<PayloadClassifier> create_classifier_impl(const std::string_view
     return ret;
 }
 
-std::unique_ptr<PayloadClassifier> create_classifier(const std::string_view name, const int transport_proto, const toml::table *table)
+std::unique_ptr<PayloadClassifier>
+    create_classifier(const std::string_view name, const int transport_proto, const toml::table *table)
 {
     auto ret = create_classifier_impl<LIST_CLASSIFIER_TYPES>(name, transport_proto);
 
-    if (!ret) {
-        throw std::runtime_error(std::format("There is no '{}' classifier", name));
-    }
+    if (!ret) { throw std::runtime_error(std::format("There is no '{}' classifier", name)); }
 
     ret->parse_config(table);
     return ret;
 }
 
 
-template<typename ... Ts>
+template<typename... Ts>
 std::unique_ptr<IModifier> create_modifier_impl(const std::string_view name, const int transport_proto)
 {
     std::unique_ptr<IModifier> ret;
 
     auto try_one = [&]<typename T> {
-        if (ret || name != T::name()) {
-            return;
-        }
+        if (ret || name != T::name()) { return; }
         if ((static_cast<unsigned>(transport_proto) & static_cast<unsigned>(T::transport_protocol())) == 0) {
-            throw std::runtime_error(std::format("{} protocol is not supported for modifier {}", transport_proto, name));
+            throw std::runtime_error(
+                std::format("{} protocol is not supported for modifier {}", transport_proto, name));
         }
 
         ret = std::make_unique<T>();
@@ -69,20 +65,22 @@ std::unique_ptr<IModifier> create_modifier_impl(const std::string_view name, con
     return ret;
 }
 
-std::unique_ptr<IModifier> create_modifier(const std::string_view name, const int transport_proto, const toml::table *table)
+std::unique_ptr<IModifier>
+    create_modifier(const std::string_view name, const int transport_proto, const toml::table *table)
 {
     auto ret = create_modifier_impl<LIST_MODIFIER_TYPES>(name, transport_proto);
 
-    if (!ret) {
-        throw std::runtime_error(std::format("There is no '{}' modifier", name));
-    }
+    if (!ret) { throw std::runtime_error(std::format("There is no '{}' modifier", name)); }
 
     ret->parse_config(table);
     return ret;
 }
 
-std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
-    build_profiles(const std::string_view cfg_path, [[maybe_unused]] const ConnTracker &tracker, FirewallIface& fw, const std::uint32_t queue_number, const std::string_view family)
+std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash> build_profiles(const std::string_view cfg_path,
+    [[maybe_unused]] const ConnTracker &tracker,
+    FirewallIface &fw,
+    const std::uint32_t queue_number,
+    const std::string_view family)
 {
     toml::table tbl = toml::parse_file(cfg_path);
     const toml::table *profiles = tbl["profile"].as_table();
@@ -115,7 +113,7 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
             throw std::runtime_error("Duplicate port,protocol pair");
         }
 
-        const auto* const allowed_ips_node = profile.second.as_table()->get("allowed_ips");
+        const auto *const allowed_ips_node = profile.second.as_table()->get("allowed_ips");
         if (allowed_ips_node != nullptr) {
 
             if (!allowed_ips_node->is_array()) { throw std::runtime_error("allowed_ips must be an array"); }
@@ -129,17 +127,15 @@ std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash>
 
                 const auto addr_str = node.as_string()->get();
 
-                if (!addr_str.contains(':')) { // ipv4
+                if (!addr_str.contains(':')) {// ipv4
                     in_addr addr{};
                     const int ret = inet_pton(AF_INET, addr_str.data(), &addr);
                     if (ret != 1) { throw std::runtime_error(std::format("Could not convert address '{}'", addr_str)); }
                     allowed_ips.insert(IpAddr::from_v4(addr.s_addr));
-                } else { // ipv6
+                } else {// ipv6
                     in6_addr addr{};
                     const int ret = inet_pton(AF_INET6, addr_str.data(), &addr);
-                    if (ret != 1) {
-                        throw std::runtime_error(std::format("Could not convert address '{}'", addr_str));
-                    }
+                    if (ret != 1) { throw std::runtime_error(std::format("Could not convert address '{}'", addr_str)); }
                     allowed_ips.insert(IpAddr::from_v6(addr.s6_addr));
                 }
             }

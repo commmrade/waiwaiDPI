@@ -17,7 +17,10 @@ public:
 
     virtual void flush() = 0;
 
-    virtual void add_filter(const std::uint8_t ts_proto, const std::uint16_t dport, const std::size_t packets_n, const std::uint32_t queue_num) = 0;
+    virtual void add_filter(const std::uint8_t ts_proto,
+        const std::uint16_t dport,
+        const std::size_t packets_n,
+        const std::uint32_t queue_num) = 0;
     virtual void add_mark(const int mark) = 0;
 
     static std::unique_ptr<FirewallIface> make_firewall(const std::string_view firewall, const std::string_view family);

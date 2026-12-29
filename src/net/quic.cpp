@@ -84,9 +84,7 @@ QuicInitialHdr parse_quic(std::span<const std::uint8_t> quic)
     need(1);
     const std::uint8_t token_len = quic.front();
 
-    if (token_len != 0) {
-        throw std::runtime_error("Token length other than 0 is not supported yet");
-    }
+    if (token_len != 0) { throw std::runtime_error("Token length other than 0 is not supported yet"); }
 
     skip(1 + token_len);
 
@@ -106,9 +104,7 @@ QuicInitialHdr parse_quic(std::span<const std::uint8_t> quic)
 
 std::vector<std::uint8_t> decrypt_quic(std::span<const std::uint8_t> packet)
 {
-    if (packet.size() < 1200) {
-        throw std::runtime_error("Packet is too small to be a QUIC");
-    }
+    if (packet.size() < 1200) { throw std::runtime_error("Packet is too small to be a QUIC"); }
 
     const auto init_hdr = parse_quic(packet);
     const auto init_secret = hkdf_extract(initial_salt, init_hdr.dest_conn_id);

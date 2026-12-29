@@ -32,4 +32,4 @@ std::size_t do_operation(const std::size_t start, const Position::Operation oper
 
     return ret;
 };
-}// namespace helpers
+}// namespace split::helpers

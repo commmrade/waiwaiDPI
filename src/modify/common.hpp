@@ -8,54 +8,52 @@
 #include "net/packet_view.hpp"
 #include "net/protocol.hpp"
 #include "net/quic.hpp"
-#include <spdlog/spdlog.h>
 #include <algorithm>
 #include <span>
+#include <spdlog/spdlog.h>
 
 
-std::vector<Packet>
-    segmentize(std::span<const std::uint8_t> full_payload, unsigned long mss, const Packet &orig_packet, unsigned start_seq);
+std::vector<Packet> segmentize(std::span<const std::uint8_t> full_payload,
+    unsigned long mss,
+    const Packet &orig_packet,
+    unsigned start_seq);
 
 
-template<std::ranges::range Range>
-std::vector<std::uint8_t> concat_sorted(Range& packets)
+template<std::ranges::range Range> std::vector<std::uint8_t> concat_sorted(Range &packets)
 {
     std::vector<std::uint8_t> full_payload;
 
     std::size_t payload_size = 0;
-    for (const auto& pkt : packets) {
-        payload_size += pkt.payload().size();
-    }
+    for (const auto &pkt : packets) { payload_size += pkt.payload().size(); }
 
     full_payload.reserve(payload_size);
 
-    for (const auto& pkt : packets) {
-        const auto& payload = pkt.payload();
+    for (const auto &pkt : packets) {
+        const auto &payload = pkt.payload();
         full_payload.insert(full_payload.end(), payload.begin(), payload.end());
     }
 
     return full_payload;
 }
 
-template<std::ranges::range Range>
-std::vector<std::uint8_t> concat_quic(Range& packets)
+template<std::ranges::range Range> std::vector<std::uint8_t> concat_quic(Range &packets)
 {
     const auto full_payload = concat_sorted(packets);
-    std::span<const std::uint8_t> quic_packets{ reinterpret_cast<const std::uint8_t *>(full_payload.data()),
-            full_payload.size(), };
+    std::span<const std::uint8_t> quic_packets{
+        reinterpret_cast<const std::uint8_t *>(full_payload.data()),
+        full_payload.size(),
+    };
 
     std::map<std::uint64_t, std::vector<std::uint8_t>> tls;
 
     std::span<const std::uint8_t> quic;
-    while (!(quic = extract_quic(quic_packets)).empty()) { //NOLINT
+    while (!(quic = extract_quic(quic_packets)).empty()) {// NOLINT
         const auto decrypted_vec = decrypt_quic(quic);
-        const auto decrypted = std::span<const std::uint8_t>{decrypted_vec};
+        const auto decrypted = std::span<const std::uint8_t>{ decrypted_vec };
         const auto hdr = parse_quic(decrypted);
 
         auto payload = decrypted.subspan(hdr.payload_offset);
-        if (!parse_payload_quic(payload, tls)) {
-            break;
-        }
+        if (!parse_payload_quic(payload, tls)) { break; }
     }
 
     const auto client_hello = quic_reassemble(tls);
@@ -63,8 +61,7 @@ std::vector<std::uint8_t> concat_quic(Range& packets)
     return ret;
 }
 
-template<std::ranges::range Range>
-std::vector<std::uint8_t> concat_tcp(Range& packets)
+template<std::ranges::range Range> std::vector<std::uint8_t> concat_tcp(Range &packets)
 {
     bool is_empty = false;
     if constexpr (requires { packets.empty(); }) {
@@ -84,9 +81,7 @@ std::vector<std::uint8_t> concat_tcp(Range& packets)
 
     std::vector<Segment> segs;
     segs.reserve(std::distance(packets.begin(), packets.end()));
-    for (const auto &pkt : packets) {
-        segs.push_back({ parse_packet_view(pkt).get_seq().value(), pkt.payload() });
-    }
+    for (const auto &pkt : packets) { segs.push_back({ parse_packet_view(pkt).get_seq().value(), pkt.payload() }); }
     if (segs.empty()) { return {}; }
 
     const auto seq_lt = [](const std::uint32_t lhs, const std::uint32_t rhs) {
@@ -118,8 +113,7 @@ std::vector<std::uint8_t> concat_tcp(Range& packets)
     return full_payload;
 }
 
-template<std::ranges::range Range>
-std::vector<std::uint8_t> concat(Range& packets, const L7Proto payload_proto)
+template<std::ranges::range Range> std::vector<std::uint8_t> concat(Range &packets, const L7Proto payload_proto)
 {
     if (packets.front().transport.proto == IPPROTO_TCP) {
         return concat_tcp(packets);

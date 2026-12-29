@@ -3,8 +3,8 @@
 //
 
 #include "reassembler.hpp"
-#include <stdexcept>
 #include <algorithm>
+#include <stdexcept>
 
 bool Reassembler::is_duplicate(const PacketView &pkt)
 {
@@ -33,10 +33,7 @@ void Reassembler::sort()
         throw std::logic_error{ "sort Not supported for anything other than tcp" };
     }
 }
-void Reassembler::reset()
-{
-    segs_.clear();
-}
+void Reassembler::reset() { segs_.clear(); }
 void Reassembler::insert(const PacketView &pkt)
 {
     if (segs_.empty()) {
@@ -49,13 +46,14 @@ void Reassembler::insert(const PacketView &pkt)
                     && parse_packet_view(segs_.back()).get_seq().value() + segs_.back().payload().size()
                            == seq_opt.value()) [[likely]] {
                     segs_.push_back(create_packet(pkt));
-                           } else {
-                               segs_.push_back(create_packet(pkt));
-                               sort();
-                           }
+                } else {
+                    segs_.push_back(create_packet(pkt));
+                    sort();
+                }
             } else {
                 // It is logical to supposed that it is probably UDP and QUIC
-                // In which case we don't need to sort it, since reassembler will take care of it (the thing that builds TLS client hello out of CRYPTO frames from QUIC)
+                // In which case we don't need to sort it, since reassembler will take care of it (the thing that builds
+                // TLS client hello out of CRYPTO frames from QUIC)
                 segs_.push_back(create_packet(pkt));
             }
         }

@@ -123,26 +123,22 @@ Packet create_packet_from(const PacketView &pkt, std::span<const std::uint8_t> n
     }
 
     if (res.network.proto == ETH_P_IP) {
-        static_cast<iphdr*>(res.network_hdr())->tot_len =
-            htons(static_cast<std::uint16_t>(static_cast<std::size_t>(res.transport.offset) + pkt.transport_hdr_len() + new_payload.size()));
+        static_cast<iphdr *>(res.network_hdr())->tot_len = htons(static_cast<std::uint16_t>(
+            static_cast<std::size_t>(res.transport.offset) + pkt.transport_hdr_len() + new_payload.size()));
     } else if (res.network.proto == ETH_P_IPV6) {
-        auto* ip_hdr = static_cast<ip6_hdr*>(res.network_hdr());
-        ip_hdr->ip6_plen = htons(static_cast<std::uint16_t>(ntohs(ip_hdr->ip6_plen) - pkt.payload.size() + new_payload.size()));
+        auto *ip_hdr = static_cast<ip6_hdr *>(res.network_hdr());
+        ip_hdr->ip6_plen =
+            htons(static_cast<std::uint16_t>(ntohs(ip_hdr->ip6_plen) - pkt.payload.size() + new_payload.size()));
     }
     return res;
 }
 
-static bool check_transport(const std::uint8_t proto)
-{
-    return proto == IPPROTO_TCP || proto == IPPROTO_UDP;
-}
+static bool check_transport(const std::uint8_t proto) { return proto == IPPROTO_TCP || proto == IPPROTO_UDP; }
 
 static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const std::uint8_t> packet)
 {
-    if (packet.size() < sizeof(ip6_hdr)) {
-        throw std::runtime_error{"Failed to parse IPv6"};
-    }
-    const auto* ip6 = reinterpret_cast<const ip6_hdr*>(packet.data());
+    if (packet.size() < sizeof(ip6_hdr)) { throw std::runtime_error{ "Failed to parse IPv6" }; }
+    const auto *ip6 = reinterpret_cast<const ip6_hdr *>(packet.data());
 
     const auto initial = packet;
     packet = packet.subspan(sizeof(*ip6));
@@ -151,15 +147,11 @@ static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const std::u
 
     if (!check_transport(ip6->ip6_nxt)) {
         auto skip_opt = [&] -> std::uint8_t {
-            if (packet.size() < sizeof(ip6_ext)) {
-                throw std::runtime_error("ill formed ipv6 extension");
-            }
+            if (packet.size() < sizeof(ip6_ext)) { throw std::runtime_error("ill formed ipv6 extension"); }
 
-            const auto* ext = reinterpret_cast<const ip6_ext*>(packet.data());
+            const auto *ext = reinterpret_cast<const ip6_ext *>(packet.data());
             const auto opt_size = (ext->ip6e_len + 1) * 8;
-            if (packet.size() < static_cast<std::size_t>(opt_size)) {
-                throw std::runtime_error("Ill formed header");
-            }
+            if (packet.size() < static_cast<std::size_t>(opt_size)) { throw std::runtime_error("Ill formed header"); }
 
             packet = packet.subspan(static_cast<std::size_t>(opt_size));
 
@@ -170,14 +162,12 @@ static std::pair<std::ptrdiff_t, std::uint8_t> parse_ipv6(std::span<const std::u
     }
 
     assert(check_transport(transport_proto));
-    return {static_cast<std::size_t>(std::distance(initial.data(), packet.data())), transport_proto};
+    return { static_cast<std::size_t>(std::distance(initial.data(), packet.data())), transport_proto };
 }
 
 PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::uint16_t network_proto)
 {
-    if (packet.empty()) {
-        throw std::runtime_error("Packet is empty");
-    }
+    if (packet.empty()) { throw std::runtime_error("Packet is empty"); }
 
     PacketView pkt;
     pkt.packet = packet;
@@ -186,9 +176,7 @@ PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::ui
 
     auto packet_ptr = packet;
     if (network_proto == ETH_P_IP) {
-        if (packet_ptr.size() < sizeof(iphdr)) {
-            throw std::runtime_error("Packet is too small");
-        }
+        if (packet_ptr.size() < sizeof(iphdr)) { throw std::runtime_error("Packet is too small"); }
 
         const auto *iph = reinterpret_cast<const iphdr *>(packet_ptr.data());// NOLINT
         pkt.network.hdr = iph;
@@ -196,11 +184,9 @@ PacketView parse_packet_view(std::span<const std::uint8_t> packet, const std::ui
         pkt.transport.proto = iph->protocol;
         pkt.transport.offset = iph->ihl * 4;
     } else if (network_proto == ETH_P_IPV6) {
-        if (packet_ptr.size() < sizeof(ip6_hdr)) {
-            throw std::runtime_error("Packet is too small");
-        }
+        if (packet_ptr.size() < sizeof(ip6_hdr)) { throw std::runtime_error("Packet is too small"); }
 
-        const auto* iph = reinterpret_cast<const ip6_hdr*>(packet_ptr.data());
+        const auto *iph = reinterpret_cast<const ip6_hdr *>(packet_ptr.data());
         pkt.network.hdr = iph;
 
         const auto [t_off, t_proto] = parse_ipv6(packet_ptr);
@@ -257,9 +243,9 @@ PacketView parse_packet_view(const Packet &packet)
 
     pkt.network.proto = packet.network.proto;
     if (pkt.network.proto == ETH_P_IP) {
-        pkt.network.hdr = static_cast<const iphdr*>(packet.network_hdr());
+        pkt.network.hdr = static_cast<const iphdr *>(packet.network_hdr());
     } else if (pkt.network.proto == ETH_P_IPV6) {
-        pkt.network.hdr = static_cast<const ip6_hdr*>(packet.network_hdr());
+        pkt.network.hdr = static_cast<const ip6_hdr *>(packet.network_hdr());
     } else {
         throw std::runtime_error("This network protocol is not supported");
     }
@@ -267,9 +253,9 @@ PacketView parse_packet_view(const Packet &packet)
     pkt.transport.proto = packet.transport.proto;
     pkt.transport.offset = packet.transport.offset;
     if (pkt.transport.proto == IPPROTO_TCP) {
-        pkt.transport.hdr = static_cast<const tcphdr*>(packet.transport_hdr());
+        pkt.transport.hdr = static_cast<const tcphdr *>(packet.transport_hdr());
     } else if (pkt.transport.proto == IPPROTO_UDP) {
-        pkt.transport.hdr = static_cast<const udphdr*>(packet.transport_hdr());
+        pkt.transport.hdr = static_cast<const udphdr *>(packet.transport_hdr());
     } else {
         throw std::runtime_error("This transport protocol is not supported");
     }

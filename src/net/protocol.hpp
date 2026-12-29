@@ -8,9 +8,8 @@
 #include <stdexcept>
 #include <string_view>
 
-enum class L7Proto : std::uint8_t
-{
-    UNKNOWN, // Unknown payload, but packets may be modified
+enum class L7Proto : std::uint8_t {
+    UNKNOWN,// Unknown payload, but packets may be modified
     EMPTY,
     // REASSEMBLING, // In this case payload isn't assembled and packets should be held, packets can't be modified
     HTTP,
@@ -31,7 +30,7 @@ inline L7Proto string_to_proto(const std::string_view str)
     } else if (str == "unknown") {
         return L7Proto::UNKNOWN;
     } else {
-        throw std::runtime_error{"Can't convert this string to proto"};
+        throw std::runtime_error{ "Can't convert this string to proto" };
     }
 }
 

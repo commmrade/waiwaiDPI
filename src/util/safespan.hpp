@@ -7,8 +7,7 @@
 
 #include <span>
 
-template<typename T>
-static bool safe_subspan(std::span<const T> &span, const std::size_t offset)
+template<typename T> static bool safe_subspan(std::span<const T> &span, const std::size_t offset)
 {
     if (span.size() < offset) { return false; }
     span = span.subspan(offset);

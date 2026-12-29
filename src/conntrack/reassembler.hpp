@@ -14,12 +14,12 @@ class Reassembler
 {
     std::vector<Packet> segs_;
 
-    bool is_duplicate(const PacketView& pkt);
+    bool is_duplicate(const PacketView &pkt);
     void sort();
-public:
 
+public:
     void reset();
-    void insert(const PacketView& pkt);
+    void insert(const PacketView &pkt);
     [[nodiscard]] const std::vector<Packet> &get() const { return segs_; }
 };
 

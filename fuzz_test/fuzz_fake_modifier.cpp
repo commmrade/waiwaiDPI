@@ -36,7 +36,7 @@ std::string encode_hex(std::span<const std::uint8_t> bytes)
     }
     return result;
 }
-}
+}// namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, const std::size_t size)
 {

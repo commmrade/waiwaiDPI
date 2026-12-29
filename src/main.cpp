@@ -19,8 +19,8 @@
 #include <netinet/in.h>
 #include <netinet/ip.h>
 #include <print>
-#include <toml++/toml.hpp>
 #include <spdlog/spdlog.h>
+#include <toml++/toml.hpp>
 
 struct Context
 {
@@ -32,28 +32,29 @@ struct Context
     std::uint32_t queue_number;
 };
 
-void print_packet_info(const PacketView& pkt)
+void print_packet_info(const PacketView &pkt)
 {
     std::array<char, INET6_ADDRSTRLEN> ip_src{};
     std::array<char, INET6_ADDRSTRLEN> ip_dst{};
     bool is_v6 = false;
 
-    std::visit([&](const auto* hdr) {
-        using T = std::remove_cvref_t<decltype(*hdr)>;
-        if constexpr (std::is_same_v<T, iphdr>) {
-            inet_ntop(AF_INET, &hdr->saddr, ip_src.data(), ip_src.size());
-            inet_ntop(AF_INET, &hdr->daddr, ip_dst.data(), ip_dst.size());
-        } else {
-            is_v6 = true;
-            inet_ntop(AF_INET6, &hdr->ip6_src, ip_src.data(), ip_src.size());
-            inet_ntop(AF_INET6, &hdr->ip6_dst, ip_dst.data(), ip_dst.size());
-        }
-    }, pkt.network.hdr);
+    std::visit(
+        [&](const auto *hdr) {
+            using T = std::remove_cvref_t<decltype(*hdr)>;
+            if constexpr (std::is_same_v<T, iphdr>) {
+                inet_ntop(AF_INET, &hdr->saddr, ip_src.data(), ip_src.size());
+                inet_ntop(AF_INET, &hdr->daddr, ip_dst.data(), ip_dst.size());
+            } else {
+                is_v6 = true;
+                inet_ntop(AF_INET6, &hdr->ip6_src, ip_src.data(), ip_src.size());
+                inet_ntop(AF_INET6, &hdr->ip6_dst, ip_dst.data(), ip_dst.size());
+            }
+        },
+        pkt.network.hdr);
 
     // IPv6 addresses need brackets to disambiguate from the port separator
-    const auto fmt_addr = [is_v6](const char* addr) {
-        return is_v6 ? std::string("[") + addr + "]" : std::string(addr);
-    };
+    const auto fmt_addr = [is_v6](
+                              const char *addr) { return is_v6 ? std::string("[") + addr + "]" : std::string(addr); };
 
     SPDLOG_INFO("Got a packet with id {} of size {}. {}:{} -> {}:{}",
         pkt.packet_id,
@@ -88,23 +89,26 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
 
     assert(attrs[NFQA_PAYLOAD]);
     const std::size_t packet_len = mnl_attr_get_payload_len(attrs[NFQA_PAYLOAD]);
-    std::span<const std::uint8_t> const packet_buf{ static_cast<std::uint8_t *>(mnl_attr_get_payload(attrs[NFQA_PAYLOAD])),
-        packet_len };
+    std::span<const std::uint8_t> const packet_buf{
+        static_cast<std::uint8_t *>(mnl_attr_get_payload(attrs[NFQA_PAYLOAD])), packet_len
+    };
 
     auto packet = parse_packet_view(packet_buf, ntohs(pkt_hdr->hw_protocol));
     packet.packet_id = ntohl(pkt_hdr->packet_id);
 
     print_packet_info(packet);
 
-    auto [src, dst] = std::visit([](const auto* hdr) -> std::pair<IpAddr, IpAddr> {
-        using T = std::remove_cvref_t<decltype(*hdr)>;
-        if constexpr (std::is_same_v<T, iphdr>) {
-            return {IpAddr::from_v4(hdr->saddr), IpAddr::from_v4(hdr->daddr)};
-        } else {
-            return {IpAddr::from_v6(hdr->ip6_src.s6_addr), IpAddr::from_v6(hdr->ip6_dst.s6_addr)};
-        }
-    }, packet.network.hdr);
-    auto* conn = ctx->tracker->get_conn(FlowKey {
+    auto [src, dst] = std::visit(
+        [](const auto *hdr) -> std::pair<IpAddr, IpAddr> {
+            using T = std::remove_cvref_t<decltype(*hdr)>;
+            if constexpr (std::is_same_v<T, iphdr>) {
+                return { IpAddr::from_v4(hdr->saddr), IpAddr::from_v4(hdr->daddr) };
+            } else {
+                return { IpAddr::from_v6(hdr->ip6_src.s6_addr), IpAddr::from_v6(hdr->ip6_dst.s6_addr) };
+            }
+        },
+        packet.network.hdr);
+    auto *conn = ctx->tracker->get_conn(FlowKey{
         .net_proto = pkt_hdr->hw_protocol,
         .src = src,
         .dst = dst,

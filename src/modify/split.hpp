@@ -19,8 +19,7 @@ namespace split::helpers {
 std::size_t do_operation(const std::size_t start, const Position::Operation oper, const std::size_t offset);
 
 template<std::ranges::range Range>
-std::pair<std::ranges::iterator_t<Range>, std::size_t>
-    find_packet_by_offset(Range &packets, std::size_t split_pos)
+std::pair<std::ranges::iterator_t<Range>, std::size_t> find_packet_by_offset(Range &packets, std::size_t split_pos)
 {
     using Iter = std::ranges::iterator_t<Range>;
 
@@ -34,9 +33,8 @@ std::pair<std::ranges::iterator_t<Range>, std::size_t>
     std::vector<Iter> iters;
     for (auto it = std::ranges::begin(packets); it != std::ranges::end(packets); ++it) { iters.push_back(it); }
 
-    std::ranges::stable_sort(iters, [&](const Iter &lhs, const Iter &rhs) {
-        return static_cast<std::int32_t>(seq_of(*lhs) - seq_of(*rhs)) < 0;
-    });
+    std::ranges::stable_sort(iters,
+        [&](const Iter &lhs, const Iter &rhs) { return static_cast<std::int32_t>(seq_of(*lhs) - seq_of(*rhs)) < 0; });
 
     std::size_t acc = 0;
     for (const auto &it : iters) {
@@ -56,7 +54,8 @@ void split_and_insert_packets_tcp(std::ranges::iterator_t<Range> iter,
     const auto pkt_view = parse_packet_view(pkt);
     const auto pkt_payload = pkt.payload();
     const std::span<const std::uint8_t> part2{
-        std::next(pkt_payload.begin(), static_cast<std::ptrdiff_t>(split_pos_relative_to_packet)), pkt_payload.end(),
+        std::next(pkt_payload.begin(), static_cast<std::ptrdiff_t>(split_pos_relative_to_packet)),
+        pkt_payload.end(),
     };
 
     // Second packet
@@ -79,7 +78,7 @@ void split_and_insert_packets_tcp(std::ranges::iterator_t<Range> iter,
     tcp = static_cast<tcphdr *>(pkt.transport_hdr());
 
     if (pkt.network.proto == ETH_P_IP) {
-        auto *iph = static_cast<iphdr*>(pkt.network_hdr());
+        auto *iph = static_cast<iphdr *>(pkt.network_hdr());
         iph->tot_len = htons((iph->ihl * 4) + (tcp->doff * 4) + static_cast<std::uint16_t>(pkt.payload().size()));
         calc_packet_checksum(pkt);
     }
@@ -92,121 +91,116 @@ void split_and_insert_packets_tcp(std::ranges::iterator_t<Range> iter,
         vec.insert(std::next(iter.base()), std::move(second));
     }
 }
-}
+}// namespace split::helpers
 
 namespace split {
-    struct SplitConfig
-    {
-        std::reference_wrapper<const Position> pos;
-    };
+struct SplitConfig
+{
+    std::reference_wrapper<const Position> pos;
+};
 
-     template<std::ranges::range Range>
-    std::expected<bool, std::string> split_http(Range& packets, const Position& pos, const Markers& marks)
-    {
-        std::size_t split_pos = 0;
+template<std::ranges::range Range>
+std::expected<bool, std::string> split_http(Range &packets, const Position &pos, const Markers &marks)
+{
+    std::size_t split_pos = 0;
 
-        if (pos.arg == Markers::HOSTSTART_STR) {
-            if (!marks.hoststart.has_value()) { return std::unexpected{ "Could not find 'hoststart'" }; }
+    if (pos.arg == Markers::HOSTSTART_STR) {
+        if (!marks.hoststart.has_value()) { return std::unexpected{ "Could not find 'hoststart'" }; }
 
-            split_pos = helpers::do_operation(marks.hoststart.value(), pos.operation, pos.offset);
-        } else if (pos.arg == Markers::HOSTEND_STR) {
-            if (!marks.hostend.has_value()) { return std::unexpected{ "Could not find 'hostend'" }; }
+        split_pos = helpers::do_operation(marks.hoststart.value(), pos.operation, pos.offset);
+    } else if (pos.arg == Markers::HOSTEND_STR) {
+        if (!marks.hostend.has_value()) { return std::unexpected{ "Could not find 'hostend'" }; }
 
-            split_pos = helpers::do_operation(marks.hostend.value(), pos.operation, pos.offset);
-        } else if (pos.arg == Markers::HOSTMID_STR) {
-            if (!marks.hostmid.has_value()) { return std::unexpected{ "Could not find 'hostmid'" }; }
+        split_pos = helpers::do_operation(marks.hostend.value(), pos.operation, pos.offset);
+    } else if (pos.arg == Markers::HOSTMID_STR) {
+        if (!marks.hostmid.has_value()) { return std::unexpected{ "Could not find 'hostmid'" }; }
 
-            split_pos = helpers::do_operation(marks.hostmid.value(), pos.operation, pos.offset);
-        } else {
-            const auto offset = pos.offset;
-            split_pos = offset;
-        }
+        split_pos = helpers::do_operation(marks.hostmid.value(), pos.operation, pos.offset);
+    } else {
+        const auto offset = pos.offset;
+        split_pos = offset;
+    }
 
-        auto [iter, split_pos_relative_to_packet] = helpers::find_packet_by_offset(packets, split_pos);
-        if (iter == std::ranges::end(packets)) {
-            return std::unexpected{"Could not find packet by offset"};
-        }
+    auto [iter, split_pos_relative_to_packet] = helpers::find_packet_by_offset(packets, split_pos);
+    if (iter == std::ranges::end(packets)) { return std::unexpected{ "Could not find packet by offset" }; }
 
+    helpers::split_and_insert_packets_tcp(iter, split_pos_relative_to_packet, packets);
+    return { true };
+}
+
+template<std::ranges::range Range>
+std::expected<bool, std::string> split_tls(Range &packets, const Position &pos, const Markers &marks)
+{
+    std::size_t split_pos = 0;
+    if (pos.arg == Markers::HOSTSTART_STR) {
+        if (!marks.hoststart.has_value()) { return std::unexpected{ "Could not find 'hoststart'" }; }
+
+        split_pos = helpers::do_operation(marks.hoststart.value(), pos.operation, pos.offset);
+    } else if (pos.arg == Markers::HOSTEND_STR) {
+        if (!marks.hostend.has_value()) { return std::unexpected{ "Could not find 'hostend'" }; }
+
+        split_pos = helpers::do_operation(marks.hostend.value(), pos.operation, pos.offset);
+    } else if (pos.arg == Markers::HOSTMID_STR) {
+        if (!marks.hostmid.has_value()) { return std::unexpected{ "Could not find 'hostmid'" }; }
+
+        split_pos = helpers::do_operation(marks.hostmid.value(), pos.operation, pos.offset);
+    } else if (pos.arg == Markers::SNIEXT_STR) {
+        if (!marks.sniext.has_value()) { return std::unexpected{ "Could not find 'sniext'" }; }
+
+        split_pos = helpers::do_operation(marks.sniext.value(), pos.operation, pos.offset);
+    } else {
+        const auto offset = pos.offset;
+        split_pos = offset;
+    }
+
+    auto [iter, rel] = helpers::find_packet_by_offset(packets, split_pos);
+    if (iter == std::ranges::end(packets)) { return std::unexpected{ "Could not find packet by offset" }; }
+
+    helpers::split_and_insert_packets_tcp(iter, rel, packets);
+    return { true };
+}
+
+template<std::ranges::range Range>
+std::expected<bool, std::string> split_other(Range &packets, const Position &pos, [[maybe_unused]] const Markers &marks)
+{
+    const auto split_pos = pos.offset;
+
+    auto [iter, split_pos_relative_to_packet] = helpers::find_packet_by_offset(packets, split_pos);
+    if (iter == packets.end()) { return { false }; }
+
+    if (split_pos_relative_to_packet == -1) {
+        // already split naturally
+        return { true };
+    }
+
+    if (packets.front().transport.proto == IPPROTO_TCP) {
         helpers::split_and_insert_packets_tcp(iter, split_pos_relative_to_packet, packets);
-        return { true };
+    } else {
+        return std::unexpected{ "Wasn't able to split packets because other protocols besides TCP are not supported" };
     }
+    return { true };
+}
 
-    template<std::ranges::range Range>
-    std::expected<bool, std::string> split_tls(Range& packets, const Position& pos, const Markers& marks)
-    {
-        std::size_t split_pos = 0;
-        if (pos.arg == Markers::HOSTSTART_STR) {
-            if (!marks.hoststart.has_value()) { return std::unexpected{ "Could not find 'hoststart'" }; }
-
-            split_pos = helpers::do_operation(marks.hoststart.value(), pos.operation, pos.offset);
-        } else if (pos.arg == Markers::HOSTEND_STR) {
-            if (!marks.hostend.has_value()) { return std::unexpected{ "Could not find 'hostend'" }; }
-
-            split_pos = helpers::do_operation(marks.hostend.value(), pos.operation, pos.offset);
-        } else if (pos.arg == Markers::HOSTMID_STR) {
-            if (!marks.hostmid.has_value()) { return std::unexpected{ "Could not find 'hostmid'" }; }
-
-            split_pos = helpers::do_operation(marks.hostmid.value(), pos.operation, pos.offset);
-        } else if (pos.arg == Markers::SNIEXT_STR) {
-            if (!marks.sniext.has_value()) { return std::unexpected{ "Could not find 'sniext'" }; }
-
-            split_pos = helpers::do_operation(marks.sniext.value(), pos.operation, pos.offset);
-        } else {
-            const auto offset = pos.offset;
-            split_pos = offset;
-        }
-
-         auto [iter, rel] = helpers::find_packet_by_offset(packets, split_pos);
-         if (iter == std::ranges::end(packets)) {
-             return std::unexpected{"Could not find packet by offset"};
-         }
-
-         helpers::split_and_insert_packets_tcp(iter, rel, packets);
-         return { true };
+template<std::ranges::range Range>
+std::expected<bool, std::string>
+    split(Range &packets, const Position &pos, const Markers &markers, const L7Proto payload_proto)
+{
+    // split based on application protocol, each protocol have a unique set of usable markers
+    switch (payload_proto) {
+    case L7Proto::HTTP: {
+        return split_http(packets, pos, markers);
     }
-
-    template<std::ranges::range Range>
-    std::expected<bool, std::string> split_other(Range& packets, const Position& pos, [[maybe_unused]] const Markers& marks)
-    {
-        const auto split_pos = pos.offset;
-
-        auto [iter, split_pos_relative_to_packet] = helpers::find_packet_by_offset(packets, split_pos);
-        if (iter == packets.end()) { return { false }; }
-
-        if (split_pos_relative_to_packet == -1) {
-            // already split naturally
-            return { true };
-        }
-
-        if (packets.front().transport.proto == IPPROTO_TCP) {
-            helpers::split_and_insert_packets_tcp(iter, split_pos_relative_to_packet, packets);
-        } else {
-            return std::unexpected{ "Wasn't able to split packets because other protocols besides TCP are not supported" };
-        }
-        return { true };
+    case L7Proto::TLS: {
+        return split_tls(packets, pos, markers);
     }
-
-    template<std::ranges::range Range>
-    std::expected<bool, std::string> split(Range& packets, const Position& pos, const Markers& markers, const L7Proto payload_proto)
-    {
-        // split based on application protocol, each protocol have a unique set of usable markers
-        switch (payload_proto) {
-        case L7Proto::HTTP: {
-            return split_http(packets, pos, markers);
-        }
-        case L7Proto::TLS: {
-            return split_tls(packets, pos, markers);
-        }
-        default: {
-            return split_other(packets, pos, markers);
-        }
-        }
+    default: {
+        return split_other(packets, pos, markers);
     }
-
-
+    }
 }
 
 
+}// namespace split
 
 
 #endif// WAIWAIDPI_SPLIT_HPP

@@ -3,9 +3,9 @@
 //
 
 #include "quic_classifier.hpp"
-#include <print>
 #include "net/quic.hpp"
 #include <map>
+#include <print>
 
 std::expected<ClassifyResult, std::string> QuicClassifier::classify_tls(const std::vector<std::uint8_t> &payload)
 {
@@ -20,10 +20,10 @@ std::expected<ClassifyResult, std::string> QuicClassifier::classify_tls(const st
     }
 
     std::uint32_t tls_len = 0;
-    std::memcpy(std::next(reinterpret_cast<std::uint8_t*>(&tls_len), 1), std::next(payload.data(), 1), 3);
+    std::memcpy(std::next(reinterpret_cast<std::uint8_t *>(&tls_len), 1), std::next(payload.data(), 1), 3);
     tls_len = ntohl(tls_len);
 
-    if (payload.size() < tls_len + TLS_HDR_LEN - 2) { // fragmented
+    if (payload.size() < tls_len + TLS_HDR_LEN - 2) {// fragmented
         return { ClassifyResult::REASSEMBLING };
     }
 
@@ -32,28 +32,23 @@ std::expected<ClassifyResult, std::string> QuicClassifier::classify_tls(const st
 
 std::expected<ClassifyResult, std::string> QuicClassifier::classify(const std::vector<std::uint8_t> &full_payload)
 {
-    std::map<std::uint64_t, std::vector<std::uint8_t>> tls; // crypto offset -> data
+    std::map<std::uint64_t, std::vector<std::uint8_t>> tls;// crypto offset -> data
 
     std::span<const std::uint8_t> quic_packets{ reinterpret_cast<const std::uint8_t *>(full_payload.data()),
         full_payload.size() };
 
     std::span<const std::uint8_t> quic;
-    while (!(quic = extract_quic(quic_packets)).empty()) { //NOLINT
+    while (!(quic = extract_quic(quic_packets)).empty()) {// NOLINT
         const auto decrypted_vec = decrypt_quic(quic);
-        const auto decrypted = std::span<const std::uint8_t>{decrypted_vec};
+        const auto decrypted = std::span<const std::uint8_t>{ decrypted_vec };
         const auto hdr = parse_quic(decrypted);
 
         auto payload = decrypted.subspan(hdr.payload_offset);
-        if (!parse_payload_quic(payload, tls)) {
-            break;
-        }
+        if (!parse_payload_quic(payload, tls)) { break; }
     }
 
     const auto client_hello = quic_reassemble(tls);
     return classify_tls(client_hello);
 }
 
-void QuicClassifier::parse_config(const toml::table *table)
-{
-
-}
+void QuicClassifier::parse_config(const toml::table *table) {}

@@ -7,10 +7,7 @@
 #include <toml++/toml.hpp>
 #include <vector>
 
-int Connection::get_mss() const
-{
-    return 1460;
-}
+int Connection::get_mss() const { return 1460; }
 
 namespace {
 Packet make_tcp_packet(const std::span<const std::uint8_t> payload)
@@ -56,7 +53,7 @@ void fuzz_splitter(const std::span<const std::uint8_t> input, const L7Proto prot
     ModifyContext ctx{ .full_payload = payload, .markers = {}, .conn = conn };
     splitter.modify(packets, ctx);
 }
-}
+}// namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, const std::size_t size)
 {

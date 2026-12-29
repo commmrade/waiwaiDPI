@@ -2,7 +2,6 @@
 // Created by klewy on 9/24/26.
 //
 
-#include "spdlog/spdlog.h"
 #include "splitter.hpp"
 #include "../common.hpp"
 #include "../markers.hpp"
@@ -10,6 +9,7 @@
 #include "modify/fooling.hpp"
 #include "net/checksum.hpp"
 #include "net/helper.hpp"
+#include "spdlog/spdlog.h"
 #include <arpa/inet.h>
 #include <filesystem>
 #include <fstream>
@@ -17,13 +17,10 @@
 
 void Splitter::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
 {
-    auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-        return packet.is_fake_blob;
-    });
+    auto filtered_packets =
+        std::ranges::views::filter(packets, [](const Packet &packet) { return packet.is_fake_blob; });
 
-    if (args_.ip_ttl.has_value()) {
-        fooling::ip_ttl(filtered_packets, args_.ip_ttl.value());
-    }
+    if (args_.ip_ttl.has_value()) { fooling::ip_ttl(filtered_packets, args_.ip_ttl.value()); }
 
     if (args_.ts_offset.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -41,9 +38,7 @@ void Splitter::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.badcksum) {
-        fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto());
-    }
+    if (args_.badcksum) { fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto()); }
 
     if (args_.tcp_md5) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -56,15 +51,13 @@ void Splitter::process_fake(std::vector<Packet> &packets, ModifyContext &ctx)
 
 void Splitter::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
 {
-    auto filtered_packets = std::ranges::views::filter(packets, [](const Packet &packet) {
-        return !packet.is_fake_blob;
-    });
+    auto filtered_packets =
+        std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
     if (!args_.splits.empty()) {
         for (const auto &split_pos : args_.splits) {
-            auto split_view = std::ranges::views::filter(packets, [](const Packet &packet) {
-                return !packet.is_fake_blob;
-            });
+            auto split_view =
+                std::ranges::views::filter(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
             auto res = split::split(split_view, split_pos, ctx.markers, ctx.conn.get().payload_proto());
             if (!res) {
@@ -74,9 +67,7 @@ void Splitter::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.ip_ttl.has_value()) {
-        fooling::ip_ttl(filtered_packets, args_.ip_ttl.value());
-    }
+    if (args_.ip_ttl.has_value()) { fooling::ip_ttl(filtered_packets, args_.ip_ttl.value()); }
 
     if (args_.ts_offset.has_value()) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -102,9 +93,7 @@ void Splitter::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
         }
     }
 
-    if (args_.badcksum) {
-        fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto());
-    }
+    if (args_.badcksum) { fooling::badchecksum(filtered_packets, ctx.conn.get().get_l4_proto()); }
 
     if (args_.tcp_md5) {
         if (ctx.conn.get().get_l4_proto() == IPPROTO_TCP) {
@@ -117,9 +106,7 @@ void Splitter::process_orig(std::vector<Packet> &packets, ModifyContext &ctx)
 
 void Splitter::seqovl(std::vector<Packet> &packets, const Connection &conn)
 {
-    auto iter = std::ranges::find_if(packets, [](const Packet &packet) {
-        return !packet.is_fake_blob;
-    });
+    auto iter = std::ranges::find_if(packets, [](const Packet &packet) { return !packet.is_fake_blob; });
 
     if (iter == packets.end()) { return; }
 
@@ -148,11 +135,13 @@ void Splitter::seqovl(std::vector<Packet> &packets, const Connection &conn)
 
     unsigned long mss = 0;
     if (packet.network.proto == ETH_P_IP) {
-        const auto *ip = static_cast<const iphdr*>(packet.network_hdr());
+        const auto *ip = static_cast<const iphdr *>(packet.network_hdr());
         mss = static_cast<std::size_t>(conn.get_mss()) - (ip->ihl * 4 - sizeof(iphdr)) - (tcp->doff * 4 - sizeof(*tcp));
-    } else { // IPv6
-        const auto* ip = static_cast<const ip6_hdr*>(packet.network_hdr());
-        mss = static_cast<std::size_t>(conn.get_mss()) - ip->ip6_plen - (packet.packet.size() - static_cast<std::size_t>(packet.payload_offset)) - static_cast<std::size_t>(packet.payload_offset - packet.transport.offset);
+    } else {// IPv6
+        const auto *ip = static_cast<const ip6_hdr *>(packet.network_hdr());
+        mss = static_cast<std::size_t>(conn.get_mss()) - ip->ip6_plen
+              - (packet.packet.size() - static_cast<std::size_t>(packet.payload_offset))
+              - static_cast<std::size_t>(packet.payload_offset - packet.transport.offset);
     }
 
     if (new_payload.size() > mss) {
@@ -181,10 +170,7 @@ void Splitter::seqovl(std::vector<Packet> &packets, const Connection &conn)
     }
 }
 
-void Splitter::modify(std::vector<Packet> &packets, ModifyContext& ctx)
-{
-    process_orig(packets, ctx);
-}
+void Splitter::modify(std::vector<Packet> &packets, ModifyContext &ctx) { process_orig(packets, ctx); }
 
 bool Splitter::matches([[maybe_unused]] const std::vector<Packet> &packets, const Connection &conn) const
 {
@@ -264,20 +250,16 @@ void Splitter::parse_config(const toml::table *table)
         args_.seqovl_pat.emplace(std::move(buf));
     }
 
-    const auto* tcp_md5_node = table->get("tcp_md5");
+    const auto *tcp_md5_node = table->get("tcp_md5");
     if (tcp_md5_node != nullptr) {
-        if (!tcp_md5_node->is_boolean()) {
-            throw std::runtime_error("tcp_md5 must be a boolean");
-        }
+        if (!tcp_md5_node->is_boolean()) { throw std::runtime_error("tcp_md5 must be a boolean"); }
 
         args_.tcp_md5 = tcp_md5_node->as_boolean()->get();
     }
 
-    const auto* repeats_node = table->get("repeats");
+    const auto *repeats_node = table->get("repeats");
     if (repeats_node != nullptr) {
-        if (!repeats_node->is_number()) {
-            throw std::runtime_error("'repeats' must be a number");
-        }
+        if (!repeats_node->is_number()) { throw std::runtime_error("'repeats' must be a number"); }
 
         args_.repeats.emplace(repeats_node->as_integer()->get());
     }

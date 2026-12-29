@@ -15,9 +15,7 @@
 #include <spdlog/spdlog.h>
 
 void Classifier::add(std::unique_ptr<PayloadClassifier> &&classifier)
-{
-    classifiers_.emplace_back(std::move(classifier));
-}
+{ classifiers_.emplace_back(std::move(classifier)); }
 
 std::pair<ClassifyResult, std::optional<L7Proto>> Classifier::classify(const std::vector<Packet> &packets)
 {
