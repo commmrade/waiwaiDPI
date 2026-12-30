@@ -6,6 +6,7 @@
 #define WAIWAIDPI_DISORDER_COMMON_HPP
 #include "../src/classify/tcp/tls_classifier.hpp"
 #include "../src/modify/tcp/disorder.hpp"
+#include "../src/modify/tcp/splitter.hpp"
 #include "../src/modify/common/fake.hpp"
 #include "classify/classifier.hpp"
 #include "conntrack/conn_tracker.hpp"
@@ -52,6 +53,10 @@ public:
                 auto fake = std::make_unique<Fake>();
                 fake->parse_config(modifier_tbl);
                 modifier.add(std::move(fake));
+            } else if (name && name->get() == "splitter") {
+                auto splitter = std::make_unique<Splitter>();
+                splitter->parse_config(modifier_tbl);
+                modifier.add(std::move(splitter));
             } else {
                 auto disorder = std::make_unique<Disorder>();
                 disorder->parse_config(modifier_tbl);

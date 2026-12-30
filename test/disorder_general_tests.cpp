@@ -20,8 +20,11 @@ TEST_CASE_METHOD(DisorderTestFixture, "Reordering works", "[disorder_modifier]")
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "splitter"
     split_at = ["10"]
+
+    [[profile.1.modifiers]]
+    name = "disorder"
     )toml";
     build_disorder(config);
 
@@ -59,8 +62,11 @@ TEST_CASE_METHOD(DisorderTestFixture, "Seqovl works correctly if smaller than th
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "splitter"
     split_at = ["100"]
+
+    [[profile.1.modifiers]]
+    name = "disorder"
     seqovl = "98"
     )toml";
     build_disorder(config);
@@ -86,7 +92,7 @@ TEST_CASE_METHOD(DisorderTestFixture, "Seqovl works correctly if smaller than th
     REQUIRE(std::memcmp(packets.front().payload().data(), zero_arr.data(), zero_arr.size()) == 0);
 }
 
-TEST_CASE_METHOD(DisorderTestFixture, "Seqovl works correctly if bigger than the first segment", "[disorder_modifier]")
+TEST_CASE_METHOD(DisorderTestFixture, "Seqovl is skipped if bigger than the first segment", "[disorder_modifier]")
 {
     constexpr std::string_view config = R"toml(
     [profile.1]
@@ -97,8 +103,11 @@ TEST_CASE_METHOD(DisorderTestFixture, "Seqovl works correctly if bigger than the
     name = "tls_handshake_classifier"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "splitter"
     split_at = ["100"]
+
+    [[profile.1.modifiers]]
+    name = "disorder"
     seqovl = "988"
     )toml";
     build_disorder(config);
@@ -118,6 +127,10 @@ TEST_CASE_METHOD(DisorderTestFixture, "Seqovl works correctly if bigger than the
 
     REQUIRE(packets.back().payload().size() == 100);
     REQUIRE(packets.front().payload().size() > 100);
+
+    auto* back_tcp = static_cast<tcphdr*>(packets.back().transport_hdr());
+    auto* front_tcp = static_cast<tcphdr*>(packets.front().transport_hdr());
+    REQUIRE(ntohl(front_tcp->seq) == ntohl(back_tcp->seq) + 100);
 
     std::array<char, 100> zero_arr{};
     REQUIRE_FALSE(std::memcmp(packets.front().payload().data(), zero_arr.data(), zero_arr.size()) == 0);
@@ -172,7 +185,7 @@ static std::span<const std::uint8_t> part_1_view{reinterpret_cast<const std::uin
 static std::span<const std::uint8_t> part_2_view{reinterpret_cast<const std::uint8_t*>(part_2), sizeof(part_2)};
 static std::span<const std::uint8_t> part_3_view{reinterpret_cast<const std::uint8_t*>(part_3), sizeof(part_3)};
 
-TEST_CASE_METHOD(DisorderTestFixture, "Host check works on original data, not fake", "[disorder_modifier]")
+TEST_CASE_METHOD(DisorderTestFixture, "Splitter and disorder process original host data around fake data", "[disorder_modifier]")
 {
     constexpr std::string_view config = R"toml(
     [profile.1]
@@ -187,12 +200,11 @@ TEST_CASE_METHOD(DisorderTestFixture, "Host check works on original data, not fa
     fake_blob = "fixture:tls_clienthello_www_google_com.bin"
 
     [[profile.1.modifiers]]
-    name = "disorder"
+    name = "splitter"
+    split_at = ["hoststart"]
 
     [[profile.1.modifiers]]
     name = "disorder"
-    allowed_hosts = ["patriotvepen.me"]
-    split_at = ["hoststart"]
     )toml";
     build_disorder(config);
 
@@ -252,6 +264,9 @@ TEST_CASE_METHOD(DisorderTestFixture, "Disorder leaves standalone fake blobs int
 
     [[profile.1.modifiers]]
     name = "disorder"
+
+    [[profile.1.modifiers]]
+    name = "splitter"
     split_at = ["hoststart"]
     )toml";
     build_disorder(config);
