@@ -123,8 +123,8 @@ Packet create_packet_from(const PacketView &pkt, std::span<const std::uint8_t> n
     }
 
     if (res.network.proto == ETH_P_IP) {
-        static_cast<iphdr *>(res.network_hdr())->tot_len = htons(static_cast<std::uint16_t>(
-            static_cast<std::size_t>(res.transport.offset) + pkt.transport_hdr_len() + new_payload.size()));
+        auto* ip_hdr = static_cast<iphdr*>(res.network_hdr());
+        ip_hdr->tot_len = htons(static_cast<std::uint16_t>(ntohs(ip_hdr->tot_len) - pkt.payload.size() + new_payload.size()));
     } else if (res.network.proto == ETH_P_IPV6) {
         auto *ip_hdr = static_cast<ip6_hdr *>(res.network_hdr());
         ip_hdr->ip6_plen =

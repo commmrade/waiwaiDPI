@@ -48,15 +48,14 @@ Press `Ctrl-C` to stop. The configuration is organized into profiles keyed by tr
 
 ## Documentation
 
-This README covers the project at a glance and running an existing executable. The build process is documented separately, and more focused guides will live alongside these files as they are written:
+This README covers the project at a glance and running an existing executable. The build process and current architecture are documented separately. Additional focused guides can be added here as they are written:
 
 - [Building](README_build.md) — prerequisites, CMake options, presets, tests, and packaging.
-- [Architecture](architecture.md) — packet flow and major components.
-- [Configuration](configuration.md) — profile format and options.
-- [Modifiers](modifiers.md) — modifier behavior and parameters.
+- [Architecture](README_architecture.md) — current packet flow and major components.
+- [Modifiers and configuration](README_modifiers.md) — profile format, modifier behavior, and supported options.
 - [Troubleshooting](troubleshooting.md) — common runtime and setup issues.
 
-These pages are planned and may not exist yet.
+The troubleshooting guide is planned and may not exist yet.
 
 ## Credits
 
