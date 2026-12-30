@@ -128,7 +128,11 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
         assert(profile_iter != (*ctx->profiles).end());
         auto &profile = profile_iter->second;
 
-        conn->reasm_insert(packet);
+        for (const auto id : conn->reasm_insert(packet)) {
+            SPDLOG_DEBUG("Packet with id {} is redundant, DROPped", id);
+            if (send_verdict(ctx->sock, ctx->queue_number, id, NF_DROP) < 0) { perror("send drop failed, dont stop"); }
+        }
+
         auto packets = conn->reasm_get();
 
         assert(!packets.empty());

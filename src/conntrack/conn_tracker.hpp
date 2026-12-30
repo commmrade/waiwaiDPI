@@ -77,7 +77,7 @@ public:
 
 
     void reasm_reset();
-    void reasm_insert(const PacketView &pkt);
+    std::vector<std::uint32_t> reasm_insert(const PacketView &pkt);
     [[nodiscard]] const std::vector<Packet> &reasm_get() const { return reasm_.get(); }
 
 

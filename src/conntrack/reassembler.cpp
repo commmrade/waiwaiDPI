@@ -3,59 +3,87 @@
 //
 
 #include "reassembler.hpp"
+#include "net/checksum.hpp"
 #include <algorithm>
-#include <stdexcept>
+#include <arpa/inet.h>
+#include <cassert>
 
-bool Reassembler::is_duplicate(const PacketView &pkt)
+namespace {
+
+std::uint32_t seq_of(const Packet &packet)
+{ return ntohl(static_cast<const tcphdr *>(packet.transport_hdr())->seq); }
+
+// RFC 1982 serial number comparison, correct across wraparound
+bool seq_before(const std::uint32_t lhs, const std::uint32_t rhs) { return static_cast<std::int32_t>(lhs - rhs) < 0; }
+
+// Packet carrying only [offset, offset + size) of the original payload
+Packet trim(const PacketView &pkt, const std::size_t offset, const std::size_t size)
 {
-    auto iter = std::ranges::find_if(segs_.begin(), segs_.end(), [&pkt](const Packet &packet) {
-        if (packet.transport.proto == IPPROTO_TCP) {
-            const auto *tcp = static_cast<const tcphdr *>(packet.transport_hdr());
-            return ntohl(tcp->seq) == pkt.get_seq().value();
-        } else {
-            return false;
-        }
-    });
+    auto res = create_packet_from(pkt, pkt.payload.subspan(offset, size));
 
-    return iter != segs_.end();
-}
-void Reassembler::sort()
-{
-    if (segs_.front().transport.proto == IPPROTO_TCP) {
-        std::sort(segs_.begin(), segs_.end(), [](const Packet &lhs, const Packet &rhs) {
-            const auto lhs_seq = parse_packet_view(lhs).get_seq().value();
-            const auto rhs_seq = parse_packet_view(rhs).get_seq().value();
+    auto *tcp = static_cast<tcphdr *>(res.transport_hdr());
+    tcp->seq = htonl(pkt.get_seq().value() + static_cast<std::uint32_t>(offset));
+    calc_packet_checksum(res);
 
-            // Modular comparison (RFC 1982 / RFC 793 SEQ_LT): correct across wraparound
-            return static_cast<int32_t>(lhs_seq - rhs_seq) < 0;
-        });
-    } else {
-        throw std::logic_error{ "sort Not supported for anything other than tcp" };
-    }
+    // The kernel's copy still has the untrimmed payload, so it can't be just ACCEPTed
+    if (res.action.action == PacketAction::Action::ACCEPT) { res.action.action = PacketAction::Action::DROP_AND_SEND; }
+
+    return res;
 }
+
+}// namespace
+
 void Reassembler::reset() { segs_.clear(); }
-void Reassembler::insert(const PacketView &pkt)
+
+std::vector<std::uint32_t> Reassembler::insert(const PacketView &pkt)
 {
-    if (segs_.empty()) {
+    // UDP (QUIC): CRYPTO frames carry their own offsets, so order doesn't matter here
+    if (pkt.transport.proto != IPPROTO_TCP) {
         segs_.push_back(create_packet(pkt));
-    } else {
-        if (!is_duplicate(pkt)) {
-            if (segs_.front().transport.proto == IPPROTO_TCP) {
-                if (auto seq_opt = pkt.get_seq();
-                    !segs_.empty() && seq_opt.has_value()
-                    && parse_packet_view(segs_.back()).get_seq().value() + segs_.back().payload().size()
-                           == seq_opt.value()) [[likely]] {
-                    segs_.push_back(create_packet(pkt));
-                } else {
-                    segs_.push_back(create_packet(pkt));
-                    sort();
-                }
-            } else {
-                // It is logical to supposed that it is probably UDP and QUIC
-                // In which case we don't need to sort it, since reassembler will take care of it (the thing that builds
-                // TLS client hello out of CRYPTO frames from QUIC)
-                segs_.push_back(create_packet(pkt));
-            }
-        }
+        return {};
     }
+    assert(!pkt.payload.empty());
+
+    std::vector<std::uint32_t> redundant;
+    const auto mark_redundant = [&redundant](const std::uint32_t id) {
+        if (id != 0) { redundant.push_back(id); }
+    };
+
+    const auto seq = pkt.get_seq().value();
+    // Offsets are relative to the lowest SEQ, which makes plain comparisons safe
+    const auto base = !segs_.empty() && seq_before(seq_of(segs_.front()), seq) ? seq_of(segs_.front()) : seq;
+
+    const auto start_of = [base](const Packet &packet) -> std::size_t { return seq_of(packet) - base; };
+    const auto end_of = [&start_of](const Packet &packet) { return start_of(packet) + packet.payload().size(); };
+
+    const std::size_t original_begin = seq - base;
+    std::size_t begin = original_begin;
+    std::size_t end = begin + pkt.payload.size();
+
+    // First stored segment which ends after our start
+    auto iter = std::ranges::find_if(segs_, [&](const Packet &packet) { return end_of(packet) > begin; });
+
+    // Cut off the head that we already have (possibly spread over several segments)
+    while (iter != segs_.end() && start_of(*iter) <= begin) {
+        begin = end_of(*iter);
+        ++iter;
+    }
+    if (begin >= end) {// pure retransmission
+        mark_redundant(pkt.packet_id);
+        return redundant;
+    }
+
+    // Stored segments fully inside the new one are replaced by it
+    while (iter != segs_.end() && end_of(*iter) <= end) {
+        mark_redundant(iter->action.packet_id);
+        iter = segs_.erase(iter);
+    }
+
+    // Cut off the tail that overlaps the next segment
+    if (iter != segs_.end()) { end = std::min(end, start_of(*iter)); }
+
+    const bool untouched = end - begin == pkt.payload.size();
+    segs_.insert(iter, untouched ? create_packet(pkt) : trim(pkt, begin - original_begin, end - begin));
+
+    return redundant;
 }

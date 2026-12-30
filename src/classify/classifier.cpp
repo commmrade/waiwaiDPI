@@ -19,7 +19,9 @@ void Classifier::add(std::unique_ptr<PayloadClassifier> &&classifier)
 
 std::pair<ClassifyResult, std::optional<L7Proto>> Classifier::classify(const std::vector<Packet> &packets)
 {
-    const auto full_payload = concat_sorted(packets);
+    // TCP may have holes: only the contiguous prefix is classifiable
+    const bool is_tcp = !packets.empty() && packets.front().transport.proto == IPPROTO_TCP;
+    const auto full_payload = is_tcp ? concat_tcp(packets) : concat_sorted(packets);
 
     int reasm_counter = 0;
     for (const auto &classifier : classifiers_) {

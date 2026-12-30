@@ -60,7 +60,7 @@ void Connection::set_mss(const int mss)
 }
 void Connection::reasm_reset() { reasm_.reset(); }
 
-void Connection::reasm_insert(const PacketView &pkt) { reasm_.insert(pkt); }
+std::vector<std::uint32_t> Connection::reasm_insert(const PacketView &pkt) { return reasm_.insert(pkt); }
 
 void Connection::track(const PacketView &packet)
 {
