@@ -3,6 +3,7 @@
 #include "config/profile.hpp"
 #include "conntrack/conn_tracker.hpp"
 #include "net/consts.hpp"
+#include "net/raw.hpp"
 #include "sys/nfq.hpp"
 #include <arpa/inet.h>
 #include <cassert>
@@ -28,7 +29,9 @@ struct Context
     std::unordered_map<std::pair<std::uint16_t, int>, Profile, pair_hash> *profiles;
     ConnTracker *tracker{ nullptr };
 
-    int raw_sock;
+    int raw_sock_v4;
+    int raw_sock_v6;
+
     std::uint32_t queue_number;
 };
 
@@ -137,9 +140,6 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
             profile.modifier.modify(packets, *conn);
 
             for (const auto &send_pkt : packets) {
-
-                auto net_var = send_pkt.network_hdr();
-
                 switch (send_pkt.action.action) {
                 case PacketAction::Action::ACCEPT: {
                     assert(send_pkt.action.packet_id);
@@ -162,19 +162,39 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
                 case PacketAction::Action::SEND: {
                     SPDLOG_DEBUG("Packet with id {} is SEND/DROP_AND_SEND", send_pkt.action.packet_id);
 
-                    const auto *ip = reinterpret_cast<const iphdr *>(send_pkt.packet.data());
+                    auto send_raw = [](int socket, const void* buf, const std::size_t buf_len, const void* dest_addr, const socklen_t dest_addr_len) {
+                        const auto sent = sendto(socket, buf, buf_len, 0, static_cast<const struct sockaddr *>(dest_addr), dest_addr_len);
+                        if (sent < 0) {
+                            std::perror("could not send a packet");
+                        }
+                    };
 
-                    sockaddr_in dest_addr{};
-                    dest_addr.sin_family = AF_INET;
-                    dest_addr.sin_addr.s_addr = ip->daddr;
+                    if (send_pkt.network.proto == ETH_P_IP) {
+                        const auto *ip_hdr = reinterpret_cast<const iphdr *>(send_pkt.packet.data());
 
-                    ssize_t const sent = sendto(ctx->raw_sock,
-                        send_pkt.packet.data(),
-                        send_pkt.packet.size(),
-                        0,
-                        reinterpret_cast<sockaddr *>(&dest_addr),
-                        sizeof(dest_addr));
-                    if (sent < 0) { perror("could not send a packet, continuing"); }
+                        sockaddr_in dest_addr{};
+                        dest_addr.sin_family = AF_INET;
+                        dest_addr.sin_addr.s_addr = ip_hdr->daddr;
+
+                        send_raw(ctx->raw_sock_v4,
+                            send_pkt.packet.data(),
+                            send_pkt.packet.size(),
+                            &dest_addr,
+                            sizeof(dest_addr));
+
+                    } else if (send_pkt.network.proto == ETH_P_IPV6) {
+                        const auto *ip_hdr = reinterpret_cast<const ip6_hdr *>(send_pkt.packet.data());
+
+                        sockaddr_in6 dest_addr{};
+                        dest_addr.sin6_family = AF_INET6;
+                        dest_addr.sin6_addr = ip_hdr->ip6_dst;
+
+                        send_raw(ctx->raw_sock_v6,
+                            send_pkt.packet.data(),
+                            send_pkt.packet.size(),
+                            &dest_addr,
+                            sizeof(dest_addr));
+                    }
                     break;
                 }
                 }
@@ -204,7 +224,7 @@ int cb_loop(const struct nlmsghdr *nlh, void *data)
 
 std::atomic<bool> running = true;
 static_assert(std::atomic<bool>::is_always_lock_free && "Atomic cannot be used in signal handler on this platform");
-void sig_handler(int sig) { running.store(false); }
+void sig_handler([[maybe_unused]] int sig) { running.store(false); }
 
 int main(int argc, char *argv[])
 {
@@ -220,16 +240,27 @@ int main(int argc, char *argv[])
 
     argh::parser const cmdl(argc, argv);
     std::string cfg_path;
-    std::uint32_t queue_number = 1489;
+    std::uint32_t queue_number{};
     std::string family;
     std::string firewall_type;
+    int mark;
     if (!(cmdl("config") >> cfg_path)) {
         throw std::runtime_error("No config path");
         return -1;
     }
-    cmdl("queue-number") >> queue_number;
+    cmdl("queue-number", 1489) >> queue_number;
+
     cmdl("family", "inet") >> family;
+    if (family != "inet" && family != "ipv4" && family != "ipv6") {
+        throw std::runtime_error("Unknown value for 'family'");
+    }
+
+    cmdl("mark", 0x14) >> mark;
+
     cmdl("fw-type", "nftables") >> firewall_type;
+    if (firewall_type != "nftables" && firewall_type != "iptables") {
+        throw std::runtime_error("Unknown value for 'fw-type'");
+    }
 
     if (!std::filesystem::exists(cfg_path)) {
         throw std::runtime_error(std::format("Such file '{}' does not exist", cfg_path));
@@ -239,8 +270,6 @@ int main(int argc, char *argv[])
     }
 
     auto fwall = FirewallIface::make_firewall(firewall_type, family);
-
-    int mark = 0x14;
     fwall->add_mark(mark);
 
     ConnTracker tracker{};
@@ -248,27 +277,36 @@ int main(int argc, char *argv[])
 
     ret = 0;
 
-    int raw_sock = socket(AF_INET, SOCK_RAW, IPPROTO_RAW);
-    if (raw_sock < 0) {
-        perror("socket");
-        return EXIT_FAILURE;
-    }
+    int raw_sock_v4 = -1;
+    int raw_sock_v6 = -1;
 
-    int enable = 1;
-    ret = setsockopt(raw_sock, IPPROTO_IP, IP_HDRINCL, &enable, sizeof(enable));
-    if (ret < 0) {
-        perror("setsockopt");
-        return EXIT_FAILURE;
-    }
-
-    ret = setsockopt(raw_sock, SOL_SOCKET, SO_MARK, &mark, sizeof(mark));
-    if (ret < 0) {
-        perror("setsockopt");
-        return EXIT_FAILURE;
+    if (family == "inet") {
+        raw_sock_v4 = create_raw(AF_INET, mark);
+        if (raw_sock_v4 < 0) {
+            std::perror("create raw socket");
+            return EXIT_FAILURE;
+        }
+        raw_sock_v6 = create_raw(AF_INET6, mark);
+        if (raw_sock_v6 < 0) {
+            std::perror("create raw socket");
+            return EXIT_FAILURE;
+        }
+    } else if (family == "ipv4") {
+        raw_sock_v4 = create_raw(AF_INET, mark);
+        if (raw_sock_v4 < 0) {
+            std::perror("create raw socket");
+            return EXIT_FAILURE;
+        }
+    } else if (family == "ipv6") {
+        raw_sock_v6 = create_raw(AF_INET6, mark);
+        if (raw_sock_v6 < 0) {
+            std::perror("create raw socket");
+            return EXIT_FAILURE;
+        }
     }
 
     mnl_socket *socket = mnl_socket_open(NETLINK_NETFILTER);
-    if (!socket) {
+    if (socket == nullptr) {
         perror("mnl socket open failed");
         return EXIT_FAILURE;
     }
@@ -314,7 +352,8 @@ int main(int argc, char *argv[])
     ctx.sock = socket;
     ctx.profiles = &profiles;
     ctx.tracker = &tracker;
-    ctx.raw_sock = raw_sock;
+    ctx.raw_sock_v4 = raw_sock_v4;
+    ctx.raw_sock_v6 = raw_sock_v6;
     ctx.queue_number = queue_number;
 
     auto last_check_time = std::chrono::system_clock::now();

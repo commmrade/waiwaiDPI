@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 
 struct IpAddr
 {
@@ -29,7 +30,6 @@ struct IpAddr
     bool operator==(const IpAddr &) const = default;
 };
 
-namespace std {
 template<> struct std::hash<IpAddr>
 {
     std::size_t operator()(const IpAddr &a) const noexcept
@@ -48,6 +48,5 @@ private:
         return x ^ (x >> 31);
     }
 };
-}// namespace std
 
 #endif// WAIWAIDPI_IP_HPP

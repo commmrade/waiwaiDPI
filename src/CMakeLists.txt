@@ -35,8 +35,6 @@ add_executable(main main.cpp
         modify/markers.cpp
         modify/markers.hpp
         util/safespan.hpp
-        modify/udp/udplen.cpp
-        modify/udp/udplen.hpp
         classify/udp/quic_classifier.cpp
         classify/udp/quic_classifier.hpp
         conntrack/reassembler.cpp
@@ -56,6 +54,8 @@ add_executable(main main.cpp
         net/helper.hpp
         modify/tcp/hostfakesplit.cpp
         modify/tcp/hostfakesplit.hpp
+        net/raw.hpp
+        net/raw.cpp
 )
 
 target_include_directories(main PUBLIC ${MNL_INCLUDE_DIRS} ${NETFILTER_QUEUE_INCLUDE_DIRS})

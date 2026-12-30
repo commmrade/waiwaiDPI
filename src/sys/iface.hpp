@@ -24,7 +24,7 @@ template<typename T> std::expected<std::string, std::string> iface_find(const T 
             if (iface->ifa_addr->sa_family == AF_INET) {
                 auto addr_v4 = reinterpret_cast<const sockaddr_in *>(addr);
                 if (!std::memcmp(&addr_v4->sin_addr, saddr, sizeof(addr_v4->sin_addr))) { return { iface->ifa_name }; }
-            } else {// IPv6
+            } else if (iface->ifa_addr->sa_family == AF_INET6) {// IPv6
                 auto addr_v6 = reinterpret_cast<const sockaddr_in6 *>(addr);
                 if (!std::memcmp(addr_v6->sin6_addr.s6_addr, saddr, sizeof(addr_v6->sin6_addr.s6_addr))) {
                     return { iface->ifa_name };
